@@ -8,3 +8,5 @@ captures/
 .kotlin/
 *.jks
 *.keystore
+*.p12
+*.pfx

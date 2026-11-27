@@ -27,6 +27,8 @@ android {
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
+                // Keys made with openssl are PKCS12; keytool's default is JKS.
+                storeType = if (keystorePath.endsWith(".p12") || keystorePath.endsWith(".pfx")) "pkcs12" else "jks"
                 storePassword = System.getenv("SIGNING_STORE_PASSWORD")
                 keyAlias = System.getenv("SIGNING_KEY_ALIAS")
                 keyPassword = System.getenv("SIGNING_KEY_PASSWORD")

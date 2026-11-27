@@ -57,22 +57,29 @@ To build locally instead, install JDK 17 and the Android SDK, then run:
 
 ### Signing (recommended)
 
-Without a key, CI signs each build with a new throwaway debug key, so you'd need to uninstall before installing a newer build. To keep one signature, create a keystore once:
+Without a key, CI signs each build with a new throwaway debug key, so Android refuses to update the app ("package conflicts with an existing package") and you'd have to uninstall first. To keep one signature, create a key once. With a JDK:
 
 ```
 keytool -genkeypair -v -keystore release.jks -alias bypass -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Or with just OpenSSL (save it as `.p12`):
+
+```
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 10950 -subj "/CN=Bypass Charging"
+openssl pkcs12 -export -in cert.pem -inkey key.pem -name bypass -out release.p12
 ```
 
 Then add these repository secrets under **Settings → Secrets and variables → Actions**:
 
 | Secret | Value |
 |---|---|
-| `SIGNING_KEYSTORE_BASE64` | `base64 -w0 release.jks` output |
+| `SIGNING_KEYSTORE_BASE64` | `base64 -w0 release.p12` (or `.jks`) output |
 | `SIGNING_STORE_PASSWORD` | keystore password |
 | `SIGNING_KEY_ALIAS` | `bypass` |
 | `SIGNING_KEY_PASSWORD` | key password |
 
-Never commit `release.jks` (it's in `.gitignore`).
+Never commit the key (`*.jks`, `*.p12` are in `.gitignore`), and back it up: losing it means users must uninstall to update.
 
 ## Project layout
 
