@@ -1,0 +1,244 @@
+package com.provasish.bypasscharging.ui
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.util.LruCache
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import dev.chrisbanes.haze.hazeEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Decoded launcher icons, shared by the picker and the automation row. */
+private object IconCache {
+    val cache = LruCache<String, ImageBitmap>(160)
+
+    fun load(context: Context, pkg: String): ImageBitmap? {
+        cache.get(pkg)?.let { return it }
+        return runCatching {
+            context.packageManager.getApplicationIcon(pkg).toBitmap(128, 128).asImageBitmap()
+        }.getOrNull()?.also { cache.put(pkg, it) }
+    }
+}
+
+@Composable
+fun AppIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(IconCache.cache.get(pkg), pkg) {
+        if (value == null) value = withContext(Dispatchers.IO) { IconCache.load(context, pkg) }
+    }
+    val shape = RoundedCornerShape(size * 0.26f)
+    val bmp = icon
+    if (bmp != null) {
+        Image(bmp, contentDescription = null, modifier = modifier.size(size).clip(shape))
+    } else {
+        Box(modifier.size(size).clip(shape).background(Color.White.copy(alpha = 0.08f)))
+    }
+}
+
+/** Full-screen glass sheet for choosing the apps that trigger bypass. */
+@Composable
+fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    // Also covers the sheet being restored after the process was killed.
+    LaunchedEffect(Unit) { vm.loadApps() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    val selected = state.settings.autoApps
+    // Selected apps first, then alphabetical; order frozen while the sheet is
+    // open so rows don't jump around as you tick them.
+    val ordered = remember(state.apps) {
+        val (on, off) = state.apps.partition { it.pkg in selected }
+        on + off
+    }
+    val shown = remember(ordered, query) {
+        val q = query.trim()
+        if (q.isEmpty()) ordered
+        else ordered.filter { it.label.contains(q, ignoreCase = true) || it.pkg.contains(q, ignoreCase = true) }
+    }
+    val haze = LocalHaze.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Glass.Base.copy(alpha = 0.6f))
+            .then(if (haze != null) Modifier.hazeEffect(state = haze, style = Glass.Style) else Modifier.background(Glass.Base))
+            // Swallow taps so they don't reach the screen underneath.
+            .clickable(interactionSource = null, indication = null) {}
+            .statusBarsPadding()
+            .padding(horizontal = 18.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Choose apps", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (selected.isEmpty()) "None selected" else "${selected.size} selected",
+                    color = Glass.Muted,
+                    fontSize = 14.sp,
+                )
+            }
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Glass.Green)
+                    .clickable(onClick = onClose)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                Text("Done", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Text(
+            "Bypass turns on when one of these apps opens with the charger connected, and back off when you leave it.",
+            color = Glass.Muted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
+        )
+
+        if (!state.usageAccess) {
+            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentPadding = 14.dp, tint = Glass.Amber.copy(alpha = 0.16f)) {
+                Text("Usage access needed", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Lets the app see which app is on screen. Nothing leaves your phone.",
+                    color = Glass.Muted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                        .clickable {
+                            scope.launch {
+                                if (!vm.grantUsageAccess()) {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                ) {
+                    Text("Grant access", color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        // Search field.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.09f))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = TextStyle(color = Glass.Text, fontSize = 16.sp, fontFamily = AppFont),
+                cursorBrush = SolidColor(Glass.Green),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text("Search apps", color = Glass.Faint, fontSize = 16.sp)
+                    inner()
+                },
+            )
+        }
+
+        if (state.loadingApps) {
+            Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Glass.Text, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
+            ) {
+                items(shown, key = { it.pkg }) { app ->
+                    val on = app.pkg in selected
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) Glass.Green.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { vm.setAppSelected(app.pkg, !on) }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(app.pkg, 42.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(app.label, color = Glass.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.pkg, color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        GlassSwitch(checked = on, onCheckedChange = { vm.setAppSelected(app.pkg, it) }, width = 48.dp, height = 29.dp)
+                    }
+                }
+                if (shown.isEmpty()) {
+                    item {
+                        Text(
+                            "No apps match “$query”",
+                            color = Glass.Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().padding(top = 30.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(0.dp))
+    }
+}

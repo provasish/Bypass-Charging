@@ -13,14 +13,18 @@ import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.provasish.bypasscharging.MainActivity
 import com.provasish.bypasscharging.R
 import com.provasish.bypasscharging.core.Automation
 import com.provasish.bypasscharging.core.BypassController
+import com.provasish.bypasscharging.core.ForegroundApp
 import com.provasish.bypasscharging.core.Prefs
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Foreground service that watches the charger and battery level.
@@ -28,12 +32,17 @@ import java.util.concurrent.Executors
  * Android stopped delivering POWER_DISCONNECTED to manifest receivers in 8.0,
  * so "turn bypass off when unplugged" and the charge limit only work reliably
  * from a running service with a dynamically registered receiver.
+ *
+ * While the charger is in and the screen is on, it also checks every two
+ * seconds which app is in front, for the per-app bypass rule.
  */
 class BypassService : Service() {
-    private val worker = Executors.newSingleThreadExecutor()
-    private var lastLevel = Int.MIN_VALUE
-    private var lastPlugged: Boolean? = null
-    private var bypassOn: Boolean? = null
+    private val worker = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var lastLevel = Int.MIN_VALUE
+    @Volatile private var lastPlugged: Boolean? = null
+    @Volatile private var bypassOn: Boolean? = null
+    private var lastForeground: String? = null
+    private var appPoll: ScheduledFuture<*>? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -42,6 +51,10 @@ class BypassService : Service() {
                 if (l >= 0) l * 100 / scale else -1
             }
             val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            if (plugged != lastPlugged) {
+                // Treat whatever is on screen at plug-in as freshly opened.
+                worker.execute { lastForeground = null }
+            }
             // BATTERY_CHANGED fires on every voltage/temperature tick; only
             // act when something the rules care about changed.
             if (level == lastLevel && plugged == lastPlugged) return
@@ -66,6 +79,29 @@ class BypassService : Service() {
             IntentFilter(Intent.ACTION_BATTERY_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        appPoll = worker.scheduleWithFixedDelay({ pollForeground() }, 2, 2, TimeUnit.SECONDS)
+    }
+
+    /** Per-app rule: runs on the worker thread every two seconds. */
+    private fun pollForeground() {
+        try {
+            if (lastPlugged != true) return
+            val prefs = Prefs(this)
+            if (prefs.autoApps.isEmpty()) return
+            if (!getSystemService(PowerManager::class.java).isInteractive) return
+            val pkg = ForegroundApp.current(this) ?: return
+            // Opening this app to check on things shouldn't count as leaving.
+            if (pkg == packageName || pkg == lastForeground) return
+            lastForeground = pkg
+            val on = Automation.onForegroundChanged(this, pkg, lastLevel) ?: return
+            if (on != bypassOn) {
+                bypassOn = on
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, buildNotification(on, lastLevel, prefs))
+            }
+        } catch (_: Exception) {
+            // Never let one bad poll kill the scheduler.
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -99,6 +135,7 @@ class BypassService : Service() {
         val parts = buildList {
             if (level >= 0) add("$level%")
             if (prefs?.limitEnabled == true) add("Limit ${prefs.limitPercent}%")
+            prefs?.autoApps?.size?.takeIf { it > 0 }?.let { add(if (it == 1) "1 app" else "$it apps") }
             if (prefs?.autoOffOnUnplug == true) add("Auto-off on unplug")
         }
         val open = PendingIntent.getActivity(
@@ -120,6 +157,7 @@ class BypassService : Service() {
 
     override fun onDestroy() {
         try { unregisterReceiver(receiver) } catch (_: Exception) {}
+        appPoll?.cancel(false)
         worker.shutdownNow()
         super.onDestroy()
     }

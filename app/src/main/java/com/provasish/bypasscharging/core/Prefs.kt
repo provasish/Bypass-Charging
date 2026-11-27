@@ -14,6 +14,7 @@ data class Settings(
     val dualCell: Boolean = false,
     val currentUnit: CurrentUnit = CurrentUnit.AUTO,
     val nodeOverride: String? = null,
+    val autoApps: Set<String> = emptySet(),
 )
 
 class Prefs(context: Context) {
@@ -49,6 +50,16 @@ class Prefs(context: Context) {
         get() = sp.getString("node_override", null)
         set(v) = sp.edit { if (v == null) remove("node_override") else putString("node_override", v) }
 
+    /** Packages that turn bypass on while they are open and the charger is in. */
+    var autoApps: Set<String>
+        get() = sp.getStringSet("auto_apps", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit { putStringSet("auto_apps", v.toSet()) }
+
+    /** True while bypass is on because a selected app turned it on. */
+    var appEngaged: Boolean
+        get() = sp.getBoolean("app_engaged", false)
+        set(v) = sp.edit { putBoolean("app_engaged", v) }
+
     /** True while bypass is on because the charge limit turned it on. */
     var limitEngaged: Boolean
         get() = sp.getBoolean("limit_engaged", false)
@@ -61,6 +72,7 @@ class Prefs(context: Context) {
         dualCell = dualCell,
         currentUnit = currentUnit,
         nodeOverride = nodeOverride,
+        autoApps = autoApps,
     )
 
     companion object {

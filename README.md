@@ -8,6 +8,7 @@ With bypass on, the charger powers the phone directly and the battery stops char
 
 - **One-tap bypass** from the app or a **Quick Settings tile**.
 - **Charge limit:** stop charging at a set level (40–100%). Charging starts again 3% below the limit.
+- **Bypass for apps:** pick games or apps; bypass turns on when one opens with the charger connected and off when you leave it.
 - **Off when unplugged:** normal charging comes back when the cable is removed, so the next plug-in charges.
 - **Live readings:** power, current, voltage and temperature, each with a 60-second graph.
 - **Power-flow diagram** showing whether energy goes charger → phone, into the battery, or out of it.
@@ -38,7 +39,7 @@ The app checks known paths first, then searches `/sys/class/oplus_chg`, `/sys/de
 
 All root commands go through one persistent `su` shell instead of starting a new one every second.
 
-**Unplug detection and the charge limit** run in a small foreground service (with a silent notification). Android 8+ no longer delivers "charger disconnected" to apps that aren't running, so a background watcher is the only reliable way to do this. The service runs only while it has something to watch.
+**Unplug detection, the charge limit and per-app bypass** run in a small foreground service (with a silent notification). Android 8+ no longer delivers "charger disconnected" to apps that aren't running, so a background watcher is the only reliable way to do this. The service runs only while it has something to watch. For per-app bypass it checks which app is in front every 2 seconds, but only while the charger is connected and the screen is on. It uses Android's usage access, which the app grants itself with root.
 
 ### Readings
 
@@ -91,7 +92,8 @@ Bypass-Charging/
 │       │   │   ├── RootShell.kt       Persistent su shell
 │       │   │   ├── BypassController.kt  Node detection, read/write with verify
 │       │   │   ├── Telemetry.kt       Current, voltage, temperature, battery health
-│       │   │   ├── Automation.kt      Charge-limit and unplug rules
+│       │   │   ├── Automation.kt      Charge-limit, unplug and per-app rules
+│       │   │   ├── ForegroundApp.kt   Detects the app on screen (usage access)
 │       │   │   ├── Prefs.kt           Settings
 │       │   │   └── Log.kt             In-app activity log
 │       │   ├── service/
@@ -99,6 +101,7 @@ Bypass-Charging/
 │       │   │   ├── BypassTileService.kt  Quick Settings tile
 │       │   │   └── BootReceiver.kt    Restarts the watcher after reboot
 │       │   └── ui/
+│       │       ├── AppPicker.kt       App picker for per-app bypass
 │       │       ├── MainScreen.kt      Screen layout and cards
 │       │       ├── MainViewModel.kt   State, polling, actions
 │       │       ├── Glass.kt           Glass card, switch, slider, sparkline

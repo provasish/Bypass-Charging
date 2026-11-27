@@ -69,6 +69,7 @@ import kotlin.math.abs
 @Composable
 fun MainScreen(vm: MainViewModel, state: UiState) {
     val hazeState = rememberHazeState()
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val t = state.telemetry
     val mode = when {
         state.bypassOn -> Mode.BYPASS
@@ -101,10 +102,18 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
                 SectionLabel("Live")
                 StatsGrid(state, mode)
                 SectionLabel("Automation")
-                AutomationCard(state, vm)
+                AutomationCard(state, vm, onOpenPicker = { vm.loadApps(); showPicker = true })
                 SectionLabel("Device")
                 DeviceCard(state, vm)
                 Spacer(Modifier.height(28.dp))
+            }
+
+            AnimatedVisibility(
+                visible = showPicker,
+                enter = slideInVertically { it / 3 } + fadeIn(),
+                exit = slideOutVertically { it / 3 } + fadeOut(),
+            ) {
+                AppPicker(state, vm, onClose = { showPicker = false })
             }
 
             Toast(state.message, onDismiss = vm::clearMessage, modifier = Modifier.align(Alignment.BottomCenter))
@@ -295,7 +304,7 @@ private fun StatTile(label: String, value: String, unit: String, history: List<F
 }
 
 @Composable
-private fun AutomationCard(state: UiState, vm: MainViewModel) {
+private fun AutomationCard(state: UiState, vm: MainViewModel, onOpenPicker: () -> Unit) {
     val context = LocalContext.current
     val s = state.settings
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -349,12 +358,55 @@ private fun AutomationCard(state: UiState, vm: MainViewModel) {
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        AppsRow(state, enabled = state.ready, onClick = { askNotifications(); onOpenPicker() })
         Text(
             "Automation runs a small background watcher with a silent notification.",
             color = Glass.Faint,
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+}
+
+@Composable
+private fun AppsRow(state: UiState, enabled: Boolean, onClick: () -> Unit) {
+    val apps = state.settings.autoApps
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text("Bypass for apps", color = Glass.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(
+                when {
+                    apps.isEmpty() -> "Pick games or apps that should run straight off the charger."
+                    !state.usageAccess -> "Needs usage access. Tap to grant."
+                    else -> "On while ${if (apps.size == 1) "this app is" else "these apps are"} open and charging."
+                },
+                color = if (apps.isNotEmpty() && !state.usageAccess) Glass.Amber else Glass.Muted,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+            )
+            if (apps.isNotEmpty()) {
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    apps.sorted().take(6).forEach { AppIcon(it, 30.dp) }
+                    if (apps.size > 6) {
+                        Box(
+                            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("+${apps.size - 6}", color = Glass.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        Pill(if (apps.isEmpty()) "Add" else "${apps.size}", if (apps.isEmpty()) Glass.Blue else Glass.Green)
     }
 }
 

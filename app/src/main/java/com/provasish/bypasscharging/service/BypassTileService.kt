@@ -33,7 +33,9 @@ class BypassTileService : TileService() {
         worker.execute {
             val prefs = Prefs(this)
             val ok = BypassController.set(prefs, target)
-            if (target) prefs.limitEngaged = false // a manual toggle wins over the limit
+            // A manual toggle wins over the charge limit and app rules.
+            prefs.limitEngaged = false
+            prefs.appEngaged = false
             val actual = if (ok) target else BypassController.isOn(prefs)
             BypassService.sync(this, actual)
             main.post { render(actual) }

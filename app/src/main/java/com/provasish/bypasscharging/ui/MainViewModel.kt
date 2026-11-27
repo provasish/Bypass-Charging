@@ -1,12 +1,14 @@
 package com.provasish.bypasscharging.ui
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.provasish.bypasscharging.core.BatteryInfo
 import com.provasish.bypasscharging.core.BypassController
 import com.provasish.bypasscharging.core.ControlNode
 import com.provasish.bypasscharging.core.CurrentUnit
+import com.provasish.bypasscharging.core.ForegroundApp
 import com.provasish.bypasscharging.core.Log
 import com.provasish.bypasscharging.core.Prefs
 import com.provasish.bypasscharging.core.RootShell
@@ -27,6 +29,8 @@ import kotlinx.coroutines.withContext
 
 enum class RootStatus { CHECKING, GRANTED, DENIED }
 
+data class AppEntry(val pkg: String, val label: String)
+
 data class UiState(
     val root: RootStatus = RootStatus.CHECKING,
     val scanning: Boolean = true,
@@ -43,6 +47,9 @@ data class UiState(
     val settings: Settings = Settings(),
     val log: List<String> = emptyList(),
     val message: String? = null,
+    val apps: List<AppEntry> = emptyList(),
+    val loadingApps: Boolean = false,
+    val usageAccess: Boolean = false,
 ) {
     val ready: Boolean get() = root == RootStatus.GRANTED && node != null
 }
@@ -128,6 +135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 temp = it.temp.push(t.tempC.toFloat()),
                 battery = info ?: it.battery,
                 log = Log.recent(),
+                usageAccess = ForegroundApp.hasAccess(ctx),
             )
         }
     }
@@ -143,8 +151,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) {
                 rootLock.withLock {
                     val ok = BypassController.set(prefs, target)
-                    // A manual toggle always wins over the charge limit.
+                    // A manual toggle always wins over the charge limit and app rules.
                     prefs.limitEngaged = false
+                    prefs.appEngaged = false
                     ok
                 }
             }
@@ -186,6 +195,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    /** Loads launchable apps for the picker (once per screen session). */
+    fun loadApps() {
+        if (_state.value.apps.isNotEmpty() || _state.value.loadingApps) return
+        _state.update { it.copy(loadingApps = true) }
+        viewModelScope.launch {
+            val apps = withContext(Dispatchers.IO) {
+                val pm = ctx.packageManager
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                pm.queryIntentActivities(launcher, 0)
+                    .asSequence()
+                    .map { it.activityInfo.packageName }
+                    .filter { it != ctx.packageName }
+                    .distinct()
+                    .mapNotNull { pkg ->
+                        runCatching {
+                            AppEntry(pkg, pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString())
+                        }.getOrNull()
+                    }
+                    .sortedBy { it.label.lowercase() }
+                    .toList()
+            }
+            _state.update { it.copy(apps = apps, loadingApps = false) }
+        }
+    }
+
+    fun setAppSelected(pkg: String, selected: Boolean) {
+        val current = prefs.autoApps
+        prefs.autoApps = if (selected) current + pkg else current - pkg
+        _state.update { it.copy(settings = prefs.snapshot()) }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (selected && !ForegroundApp.hasAccess(ctx) && _state.value.root == RootStatus.GRANTED) {
+                rootLock.withLock { ForegroundApp.grantWithRoot(ctx) }
+            }
+            ForegroundApp.reset()
+            _state.update { it.copy(usageAccess = ForegroundApp.hasAccess(ctx), log = Log.recent()) }
+            BypassService.sync(ctx, _state.value.bypassOn)
+        }
+    }
+
+    /** Tries root first; returns false if the user must grant it in Settings. */
+    suspend fun grantUsageAccess(): Boolean {
+        val ok = withContext(Dispatchers.IO) {
+            if (_state.value.root == RootStatus.GRANTED) rootLock.withLock { ForegroundApp.grantWithRoot(ctx) }
+            else ForegroundApp.hasAccess(ctx)
+        }
+        _state.update { it.copy(usageAccess = ok, log = Log.recent()) }
+        return ok
+    }
 
     private fun updateSetting(block: () -> Unit) {
         block()

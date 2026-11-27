@@ -5,13 +5,13 @@ import android.content.Context
 import android.content.Intent
 import com.provasish.bypasscharging.core.Prefs
 
-/** Restarts the watcher after a reboot when the charge limit is enabled. */
+/** Restarts the watcher after a reboot when the charge limit or app rules are set. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val prefs = Prefs(context)
         prefs.limitEngaged = false
-        if (!prefs.limitEnabled) return
+        if (!prefs.limitEnabled && prefs.autoApps.isEmpty()) return
         val pending = goAsync()
         Thread {
             try {
