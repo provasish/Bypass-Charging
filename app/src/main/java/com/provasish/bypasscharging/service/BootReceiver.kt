@@ -1,9 +1,9 @@
-package dev.glassbypass.service
+package com.provasish.bypasscharging.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import dev.glassbypass.core.Prefs
+import com.provasish.bypasscharging.core.Prefs
 
 /** Restarts the watcher after a reboot when the charge limit is enabled. */
 class BootReceiver : BroadcastReceiver() {

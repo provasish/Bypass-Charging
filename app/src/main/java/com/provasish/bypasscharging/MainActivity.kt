@@ -1,4 +1,4 @@
-package dev.glassbypass
+package com.provasish.bypasscharging
 
 import android.graphics.Color
 import android.os.Bundle
@@ -14,8 +14,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import dev.glassbypass.ui.MainScreen
-import dev.glassbypass.ui.MainViewModel
+import com.provasish.bypasscharging.ui.MainScreen
+import com.provasish.bypasscharging.ui.MainViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {

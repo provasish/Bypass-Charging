@@ -1,4 +1,4 @@
-package dev.glassbypass.ui
+package com.provasish.bypasscharging.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState

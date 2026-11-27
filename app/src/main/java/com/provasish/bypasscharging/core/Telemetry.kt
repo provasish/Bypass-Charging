@@ -1,4 +1,4 @@
-package dev.glassbypass.core
+package com.provasish.bypasscharging.core
 
 import android.content.Context
 import android.content.Intent

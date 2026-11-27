@@ -1,13 +1,13 @@
-package dev.glassbypass.service
+package com.provasish.bypasscharging.service
 
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import dev.glassbypass.core.BypassController
-import dev.glassbypass.core.Prefs
-import dev.glassbypass.core.RootShell
+import com.provasish.bypasscharging.core.BypassController
+import com.provasish.bypasscharging.core.Prefs
+import com.provasish.bypasscharging.core.RootShell
 import java.util.concurrent.Executors
 
 /** Quick Settings tile that toggles bypass charging. */

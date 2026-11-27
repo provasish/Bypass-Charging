@@ -1,4 +1,4 @@
-package dev.glassbypass.ui
+package com.provasish.bypasscharging.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing

@@ -12,11 +12,11 @@ val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE")
 
 android {
-    namespace = "dev.glassbypass"
+    namespace = "com.provasish.bypasscharging"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.glassbypass"
+        applicationId = "com.provasish.bypasscharging"
         minSdk = 29
         targetSdk = 36
         versionCode = ciRun ?: 1

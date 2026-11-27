@@ -1,4 +1,4 @@
-package dev.glassbypass.service
+package com.provasish.bypasscharging.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,11 +15,11 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import dev.glassbypass.MainActivity
-import dev.glassbypass.R
-import dev.glassbypass.core.Automation
-import dev.glassbypass.core.BypassController
-import dev.glassbypass.core.Prefs
+import com.provasish.bypasscharging.MainActivity
+import com.provasish.bypasscharging.R
+import com.provasish.bypasscharging.core.Automation
+import com.provasish.bypasscharging.core.BypassController
+import com.provasish.bypasscharging.core.Prefs
 import java.util.concurrent.Executors
 
 /**

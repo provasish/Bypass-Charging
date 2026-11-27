@@ -1,4 +1,4 @@
-package dev.glassbypass.core
+package com.provasish.bypasscharging.core
 
 import java.text.SimpleDateFormat
 import java.util.Date

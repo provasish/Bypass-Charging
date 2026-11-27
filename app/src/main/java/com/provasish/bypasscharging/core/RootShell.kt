@@ -1,4 +1,4 @@
-package dev.glassbypass.core
+package com.provasish.bypasscharging.core
 
 import java.io.BufferedReader
 import java.io.InputStreamReader

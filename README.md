@@ -85,7 +85,7 @@ Bypass-Charging/
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml
-│       ├── java/dev/glassbypass/
+│       ├── java/com/provasish/bypasscharging/
 │       │   ├── MainActivity.kt        Entry point, edge-to-edge, polling lifecycle
 │       │   ├── core/
 │       │   │   ├── RootShell.kt       Persistent su shell

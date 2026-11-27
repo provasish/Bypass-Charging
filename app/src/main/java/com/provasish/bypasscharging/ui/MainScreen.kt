@@ -1,4 +1,4 @@
-package dev.glassbypass.ui
+package com.provasish.bypasscharging.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -58,10 +58,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import dev.glassbypass.core.ChargeState
-import dev.glassbypass.core.CurrentUnit
-import dev.glassbypass.core.Prefs
-import dev.glassbypass.R
+import com.provasish.bypasscharging.core.ChargeState
+import com.provasish.bypasscharging.core.CurrentUnit
+import com.provasish.bypasscharging.core.Prefs
+import com.provasish.bypasscharging.R
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
