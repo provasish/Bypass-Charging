@@ -55,8 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -108,16 +106,9 @@ object Glass {
     )
 }
 
-/**
- * Backdrop blur used by every glass surface. Blurring a half-resolution copy
- * looks the same at this radius but costs about a quarter of the GPU work,
- * which matters with ten-odd glass panels on screen while scrolling.
- */
-@OptIn(ExperimentalHazeApi::class)
+/** Full-resolution backdrop blur used by every glass surface. */
 fun Modifier.glassBlur(state: HazeState): Modifier =
-    hazeEffect(state = state, style = Glass.Style) {
-        inputScale = HazeInputScale.Fixed(0.5f)
-    }
+    hazeEffect(state = state, style = Glass.Style)
 
 /** Frosted-glass panel: blurred backdrop, soft tint, bright rim and top sheen. */
 @Composable
