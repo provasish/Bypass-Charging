@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +60,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The backdrop that glass surfaces blur. Provided by the screen root. */
@@ -76,24 +78,32 @@ object Glass {
 
     val Style = HazeStyle(
         backgroundColor = Base,
-        tints = listOf(HazeTint(Color.White.copy(alpha = 0.07f))),
-        blurRadius = 30.dp,
-        noiseFactor = 0.05f,
+        // Lighter at the top like real frosted glass catching light.
+        tints = listOf(
+            HazeTint(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.13f),
+                    1f to Color.White.copy(alpha = 0.04f),
+                ),
+            ),
+        ),
+        blurRadius = 40.dp,
+        noiseFactor = 0.035f,
         // Android 10/11 can't blur: use a darker translucent pane instead.
         fallbackTint = HazeTint(Color(0xD9161922)),
     )
 
     /** Light catching the top-left edge, fading out towards the bottom-right. */
     val Rim = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.42f),
-        0.35f to Color.White.copy(alpha = 0.08f),
-        0.7f to Color.White.copy(alpha = 0.04f),
-        1f to Color.White.copy(alpha = 0.16f),
+        0f to Color.White.copy(alpha = 0.50f),
+        0.3f to Color.White.copy(alpha = 0.10f),
+        0.7f to Color.White.copy(alpha = 0.03f),
+        1f to Color.White.copy(alpha = 0.22f),
     )
 
     val Sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.10f),
-        0.45f to Color.Transparent,
+        0f to Color.White.copy(alpha = 0.08f),
+        0.35f to Color.Transparent,
     )
 }
 
@@ -103,14 +113,17 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(30.dp),
     contentPadding: Dp = 18.dp,
+    tint: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val haze = LocalHaze.current
+    val tintColor by animateColorAsState(tint, tween(500), label = "cardTint")
     Column(
         modifier
-            .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
             .clip(shape)
             .then(if (haze != null) Modifier.hazeEffect(state = haze, style = Glass.Style) else Modifier.background(Color(0xD9161922)))
+            .background(Brush.verticalGradient(listOf(tintColor, tintColor.copy(alpha = tintColor.alpha * 0.3f))))
             .background(Glass.Sheen)
             .border(1.dp, Glass.Rim, shape)
             .padding(contentPadding),
@@ -294,40 +307,46 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** Smoothed line chart with a soft gradient fill underneath. */
+/** Line chart with a soft gradient fill underneath, newest value at the right. */
 @Composable
 fun Sparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         if (values.size < 2) return@Canvas
-        val min = values.min()
-        val max = values.max()
-        val range = (max - min).takeIf { it > 1e-3f } ?: 1f
+        var min = values.min()
+        var max = values.max()
+        // Don't blow sensor noise up to full height: give the chart a floor
+        // span proportional to the values themselves.
+        val floor = maxOf(abs(max), abs(min)) * 0.25f + 0.01f
+        if (max - min < floor) {
+            val mid = (max + min) / 2
+            min = mid - floor / 2
+            max = mid + floor / 2
+        }
+        val range = max - min
         val stepX = size.width / (MainViewModel.HISTORY - 1)
         val startX = size.width - stepX * (values.size - 1)
         fun pt(i: Int) = Offset(
             startX + i * stepX,
-            size.height - ((values[i] - min) / range) * size.height * 0.86f - size.height * 0.07f,
+            size.height * 0.92f - ((values[i] - min) / range) * size.height * 0.84f,
         )
 
         val line = Path()
-        var prev = pt(0)
-        line.moveTo(prev.x, prev.y)
+        var last = pt(0)
+        line.moveTo(last.x, last.y)
         for (i in 1 until values.size) {
-            val p = pt(i)
-            val midX = (prev.x + p.x) / 2
-            line.cubicTo(midX, prev.y, midX, p.y, p.x, p.y)
-            prev = p
+            last = pt(i)
+            line.lineTo(last.x, last.y)
         }
         val fill = Path().apply {
             addPath(line)
-            lineTo(prev.x, size.height)
+            lineTo(last.x, size.height)
             lineTo(startX, size.height)
             close()
         }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), Color.Transparent)))
-        drawPath(line, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, 3.dp.toPx(), prev)
-        drawCircle(color.copy(alpha = 0.25f), 7.dp.toPx(), prev)
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.28f), Color.Transparent)))
+        drawPath(line, color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color.copy(alpha = 0.25f), 6.dp.toPx(), last)
+        drawCircle(color, 2.8.dp.toPx(), last)
     }
 }
 

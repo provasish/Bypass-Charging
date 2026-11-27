@@ -3,6 +3,7 @@ package dev.glassbypass.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -113,6 +114,8 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
 
 @Composable
 private fun Header(state: UiState) {
+    val context = LocalContext.current
+    val deviceName = remember { deviceName(context) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -121,11 +124,7 @@ private fun Header(state: UiState) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Bypass", color = Glass.Text, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-            Text(
-                "${Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.US) }} ${Build.MODEL}",
-                color = Glass.Muted,
-                fontSize = 14.sp,
-            )
+            Text(deviceName, color = Glass.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when (state.root) {
             RootStatus.CHECKING -> Pill("Root…", Glass.Faint)
@@ -147,14 +146,22 @@ private fun Hero(state: UiState, mode: Mode) {
         t.plugged -> "Plugged in"
         else -> "On battery"
     }
+    val capacity = state.battery?.fullMah ?: state.battery?.designMah
     val detail = when {
         t == null -> ""
-        mode == Mode.BYPASS && t.plugged -> "Charger is powering the phone"
-        mode == Mode.BYPASS -> "Plug in to start bypassing"
-        t.state == ChargeState.CHARGING -> "${fmtW(t.powerW)} into battery"
-        else -> "${fmtW(t.powerW)} draw"
+        mode == Mode.BYPASS && t.plugged -> "Charger powers the phone"
+        mode == Mode.BYPASS -> "Plug in to start"
+        t.state == ChargeState.CHARGING -> {
+            val eta = estimateHours(capacity, 100 - t.level, t.currentMa)
+            if (eta != null) "${fmtW(t.powerW)} · full in ${fmtDuration(eta)}" else "${fmtW(t.powerW)} into battery"
+        }
+        t.plugged -> "${fmtW(t.powerW)} draw"
+        else -> {
+            val eta = estimateHours(capacity, t.level, t.currentMa)
+            if (eta != null) "${fmtW(t.powerW)} · ${fmtDuration(eta)} left" else "${fmtW(t.powerW)} draw"
+        }
     }
-    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp), contentAlignment = Alignment.Center) {
         BatteryRing(level = t?.level ?: -1, mode = mode, headline = headline, detail = detail)
     }
 }
@@ -166,12 +173,13 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
         state.root == RootStatus.CHECKING -> "Waiting for root access…"
         state.scanning -> "Looking for the charging control…"
         state.node == null -> "No Oplus charging control found on this kernel. See Device below."
-        state.bypassOn && t?.plugged == true -> "Battery is held at ${t.level}%. The charger runs the phone directly, so less heat while gaming."
+        state.bypassOn && t?.plugged == true -> "Battery held at ${t.level}%. The charger runs the phone directly, so it stays cooler while gaming."
         state.bypassOn -> "Will bypass as soon as a charger is connected."
         else -> "Battery charges normally. Turn on to power the phone straight from the charger."
     }
     GlassCard(
-        Modifier
+        tint = if (state.bypassOn) mode.accent.copy(alpha = 0.22f) else Color.Transparent,
+        modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 enabled = state.ready && !state.toggling,
@@ -231,36 +239,23 @@ private fun FlowCard(state: UiState, mode: Mode) {
         t.currentMa > 0 -> 1
         else -> -1
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+    val batteryLabel = when (batteryFlow) {
+        0 -> if (state.bypassOn && t.plugged) "Resting" else "Idle"
+        1 -> "+${fmtMa(t.currentMa)}"
+        else -> "−${fmtMa(t.currentMa)}"
+    }
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
         PowerFlow(
             plugged = t.plugged,
             batteryFlow = batteryFlow,
             level = t.level,
             accent = mode.accent,
-            modifier = Modifier.fillMaxWidth().height(64.dp),
+            labels = listOf(
+                "Charger" to (if (t.plugged) t.source else "None"),
+                "Phone" to (if (t.plugged) "On charger" else "On battery"),
+                "Battery" to batteryLabel,
+            ),
         )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            FlowLabel("Charger", if (t.plugged) t.source else "None", Modifier.weight(1f), Alignment.Start)
-            FlowLabel("System", if (t.plugged) "Powered" else "Battery", Modifier.weight(1f), Alignment.CenterHorizontally)
-            FlowLabel(
-                "Battery",
-                when (batteryFlow) {
-                    0 -> if (state.bypassOn && t.plugged) "Resting" else "Idle"
-                    1 -> "+${fmtMa(t.currentMa)}"
-                    else -> "−${fmtMa(t.currentMa)}"
-                },
-                Modifier.weight(1f),
-                Alignment.End,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FlowLabel(title: String, value: String, modifier: Modifier, align: Alignment.Horizontal) {
-    Column(modifier, horizontalAlignment = align) {
-        Text(title, color = Glass.Faint, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp)
-        Text(value, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -530,4 +525,23 @@ private fun Toast(message: String?, onDismiss: () -> Unit, modifier: Modifier = 
 }
 
 private fun fmtW(w: Double) = String.format(Locale.US, "%.1f W", w)
+
+/** Hours to move [percent] of [capacityMah] at [currentMa], or null if unknowable. */
+private fun estimateHours(capacityMah: Int?, percent: Int, currentMa: Double): Double? {
+    if (capacityMah == null || capacityMah <= 0 || abs(currentMa) < 50 || percent <= 0) return null
+    val h = capacityMah * percent / 100.0 / abs(currentMa)
+    return h.takeIf { it < 72 }
+}
+
+private fun fmtDuration(hours: Double): String {
+    val mins = (hours * 60).toInt().coerceAtLeast(1)
+    return if (mins < 60) "${mins}m" else "${mins / 60}h ${mins % 60}m"
+}
+
+/** The name the user sees in Settings (e.g. "realme GT Neo 3"), not the codename. */
+private fun deviceName(context: android.content.Context): String {
+    val named = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+    if (!named.isNullOrBlank()) return named
+    return "${Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.US) }} ${Build.MODEL}"
+}
 private fun fmtMa(ma: Double) = String.format(Locale.US, "%.0f mA", abs(ma))
