@@ -1,7 +1,9 @@
 package com.provasish.bypasscharging
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -28,6 +30,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
 
         lifecycleScope.launch {
             // Poll only while the screen is visible.
@@ -40,5 +43,34 @@ class MainActivity : ComponentActivity() {
                 MainScreen(vm, state)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Some ROMs reset the window's mode when it comes back; ask again.
+        requestHighestRefreshRate()
+    }
+
+    /**
+     * Asks for the display's fastest mode (e.g. 120 Hz) at the current
+     * resolution. Android otherwise lets the ROM pick, and many cap apps at 60.
+     */
+    private fun requestHighestRefreshRate() {
+        val screen: Display? = if (Build.VERSION.SDK_INT >= 30) {
+            this.display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+        if (screen == null) return
+        val current = screen.mode
+        val best = screen.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        val params = window.attributes
+        if (params.preferredDisplayModeId == best.modeId) return
+        params.preferredDisplayModeId = best.modeId
+        params.preferredRefreshRate = best.refreshRate
+        window.attributes = params
     }
 }

@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
-import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,7 +110,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Glass.Base.copy(alpha = 0.6f))
-            .then(if (haze != null) Modifier.hazeEffect(state = haze, style = Glass.Style) else Modifier.background(Glass.Base))
+            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Glass.Base))
             // Swallow taps so they don't reach the screen underneath.
             .clickable(interactionSource = null, indication = null) {}
             .statusBarsPadding()

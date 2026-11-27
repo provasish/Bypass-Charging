@@ -57,9 +57,12 @@ enum class Mode(val accent: Color, val glowA: Color, val glowB: Color, val glowC
 }
 
 /**
- * Drifting colour fields behind everything. The glass cards blur this, so it
- * needs enough colour and contrast across the whole screen for the glass to
- * read as glass rather than flat grey.
+ * Colour fields behind everything. The glass cards blur this, so it needs
+ * colour across the whole screen for the glass to read as glass.
+ *
+ * It deliberately doesn't move: every change here forces every glass panel
+ * to re-blur, so a drifting background made the whole UI drop frames. The
+ * colours still fade smoothly when the charging mode changes.
  */
 @Composable
 fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
@@ -67,12 +70,6 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
     val a by animateColorAsState(mode.glowA, spec, label = "a")
     val b by animateColorAsState(mode.glowB, spec, label = "b")
     val c by animateColorAsState(mode.glowC, spec, label = "c")
-    val t by rememberInfiniteTransition(label = "aurora").animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(30_000, easing = LinearEasing)),
-        label = "t",
-    )
 
     Canvas(modifier) {
         drawRect(Glass.Base)
@@ -92,10 +89,10 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
                 center = center,
             )
         }
-        blob(a, w * (0.15f + 0.15f * cos(t)), h * (0.12f + 0.05f * sin(t * 2)), w * 1.0f, 0.70f)
-        blob(b, w * (0.95f + 0.08f * sin(t)), h * (0.36f + 0.07f * cos(t)), w * 0.80f, 0.55f)
-        blob(c, w * (0.10f + 0.12f * sin(t + 1.3f)), h * (0.62f + 0.06f * cos(t * 2)), w * 0.85f, 0.50f)
-        blob(a, w * (0.85f + 0.10f * cos(t + 2.1f)), h * (0.90f + 0.04f * sin(t)), w * 0.90f, 0.45f)
+        blob(a, w * 0.22f, h * 0.12f, w * 1.0f, 0.70f)
+        blob(b, w * 0.95f, h * 0.38f, w * 0.80f, 0.55f)
+        blob(c, w * 0.10f, h * 0.64f, w * 0.85f, 0.50f)
+        blob(a, w * 0.88f, h * 0.92f, w * 0.90f, 0.45f)
     }
 }
 

@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -107,6 +108,17 @@ object Glass {
     )
 }
 
+/**
+ * Backdrop blur used by every glass surface. Blurring a half-resolution copy
+ * looks the same at this radius but costs about a quarter of the GPU work,
+ * which matters with ten-odd glass panels on screen while scrolling.
+ */
+@OptIn(ExperimentalHazeApi::class)
+fun Modifier.glassBlur(state: HazeState): Modifier =
+    hazeEffect(state = state, style = Glass.Style) {
+        inputScale = HazeInputScale.Fixed(0.5f)
+    }
+
 /** Frosted-glass panel: blurred backdrop, soft tint, bright rim and top sheen. */
 @Composable
 fun GlassCard(
@@ -120,9 +132,8 @@ fun GlassCard(
     val tintColor by animateColorAsState(tint, tween(500), label = "cardTint")
     Column(
         modifier
-            .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
             .clip(shape)
-            .then(if (haze != null) Modifier.hazeEffect(state = haze, style = Glass.Style) else Modifier.background(Color(0xD9161922)))
+            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xD9161922)))
             .background(Brush.verticalGradient(listOf(tintColor, tintColor.copy(alpha = tintColor.alpha * 0.3f))))
             .background(Glass.Sheen)
             .border(1.dp, Glass.Rim, shape)
