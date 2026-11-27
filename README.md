@@ -117,10 +117,24 @@ Bypass-Charging/
 │       └── res/                       Icons, fonts, theme, strings
 ├── gradle/wrapper/                    Gradle 8.14.3 wrapper
 ├── licenses/                         Font license (SIL OFL 1.1)
+├── LICENSE                           GNU GPL v3
+├── NOTICE                            Copyright and attribution terms
 ├── build.gradle.kts
 ├── settings.gradle.kts
 └── gradle.properties
 ```
+
+## License
+
+Copyright (C) 2026 provasish.
+
+Bypass Charging is free software under the [GNU GPL v3](LICENSE), with additional attribution terms in [NOTICE](NOTICE) (GPL-3.0 section 7(b) and 7(c)):
+
+- Forks and modified versions must stay open-source under GPL-3.0.
+- They must keep the credit "Based on Bypass Charging by provasish" with a link to this repository, both in their source and visibly inside the app.
+- They must be marked as modified and can't be passed off as the original.
+
+Removing the attribution ends your rights under the license.
 
 ## Safety
 

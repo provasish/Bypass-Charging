@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 provasish. Additional terms (attribution) in NOTICE.
+
 package com.provasish.bypasscharging.ui
 
 import android.Manifest
@@ -49,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -105,7 +109,8 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
                 AutomationCard(state, vm, onOpenPicker = { vm.loadApps(); showPicker = true })
                 SectionLabel("Device")
                 DeviceCard(state, vm)
-                Spacer(Modifier.height(28.dp))
+                Footer()
+                Spacer(Modifier.height(20.dp))
             }
 
             AnimatedVisibility(
@@ -488,6 +493,39 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
         }
     }
 }
+
+/**
+ * Copyright, licence and source link: the "Appropriate Legal Notices" that
+ * GPL-3.0 section 5(d) and the attribution term in NOTICE require.
+ */
+@Composable
+private fun Footer() {
+    val uri = LocalUriHandler.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Bypass Charging by provasish", color = Glass.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(
+            "Free software under GPL-3.0 · No warranty",
+            color = Glass.Faint,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Text(
+            "github.com/provasish/Bypass-Charging",
+            color = Glass.Blue,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { uri.openUri(SOURCE_URL) }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+private const val SOURCE_URL = "https://github.com/provasish/Bypass-Charging"
 
 @Composable
 private fun InfoRow(label: String, value: String) {
