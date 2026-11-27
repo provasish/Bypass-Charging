@@ -46,7 +46,7 @@ Readings come from Android's `BatteryManager`, which doesn't need root. Some Opl
 
 ## Build
 
-You don't need Android Studio. Push this folder to a GitHub repository and the **Build APK** workflow will build a release APK. Download `GlassBypass.apk` from the run's **Artifacts** section (it downloads as a plain APK, no zip).
+You don't need Android Studio. Push this folder to a GitHub repository and the **Build APK** workflow will build a release APK. Download `BypassCharging.apk` from the run's **Artifacts** section (it downloads as a plain APK, no zip).
 
 To build locally instead, install JDK 17 and the Android SDK, then run:
 

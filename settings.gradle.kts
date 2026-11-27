@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GlassBypass"
+rootProject.name = "BypassCharging"
 include(":app")

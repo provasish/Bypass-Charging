@@ -45,11 +45,11 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk GlassBypass.apk
+        run: cp app/build/outputs/apk/release/app-release.apk BypassCharging.apk
 
-      # Uploaded as-is (no zip), so the artifact downloads as GlassBypass.apk.
+      # Uploaded as-is (no zip), so the artifact downloads as BypassCharging.apk.
       - uses: actions/upload-artifact@v7
         with:
-          path: GlassBypass.apk
+          path: BypassCharging.apk
           archive: false
           retention-days: 30
