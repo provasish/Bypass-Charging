@@ -1,0 +1,115 @@
+# Bypass
+
+A root app for **bypass charging on OnePlus, Oppo and Realme (Oplus) phones**, with a frosted-glass UI in Jetpack Compose.
+
+With bypass on, the charger powers the phone directly and the battery stops charging. That means less heat while gaming or plugged in for a long time, and less battery wear.
+
+## Features
+
+- **One-tap bypass** from the app or a **Quick Settings tile**.
+- **Charge limit:** stop charging at a set level (40–100%). Charging starts again 3% below the limit.
+- **Off when unplugged:** normal charging comes back when the cable is removed, so the next plug-in charges.
+- **Live readings:** power, current, voltage and temperature, each with a 60-second graph.
+- **Power-flow diagram** showing whether energy goes charger → phone, into the battery, or out of it.
+- **Battery health and cycle count** when the kernel exposes them.
+- **Auto-detects the control node**, lets you pick a different one if several exist, and logs what it does.
+- Glass UI: real backdrop blur on Android 12+ (tinted panels on 10–11), animated aurora background that changes colour with the charging state, iOS-style switches and slider, haptics.
+
+## Requirements
+
+- An Oplus phone (OnePlus / Oppo / Realme on ColorOS, OxygenOS or Realme UI) whose kernel exposes `mmi_charging_enable` or a similar node.
+- Root: Magisk, KernelSU or APatch.
+- Android 10 or newer.
+
+## How it works
+
+Oplus kernels have a charging switch at:
+
+```
+/sys/devices/virtual/oplus_chg/battery/mmi_charging_enable
+```
+
+| Value | Meaning |
+|---|---|
+| `1` | Normal charging |
+| `0` | Battery charging stopped; charger keeps powering the phone (bypass) |
+
+The app checks known paths first, then searches `/sys/class/oplus_chg`, `/sys/devices/virtual/oplus_chg` and `/sys/class/power_supply` for similar nodes holding `0` or `1`. Every write is read back to confirm the kernel accepted it.
+
+All root commands go through one persistent `su` shell instead of starting a new one every second.
+
+**Unplug detection and the charge limit** run in a small foreground service (with a silent notification). Android 8+ no longer delivers "charger disconnected" to apps that aren't running, so a background watcher is the only reliable way to do this. The service runs only while it has something to watch.
+
+### Readings
+
+Readings come from Android's `BatteryManager`, which doesn't need root. Some Oplus kernels report current in mA where Android expects µA. The app works out which one your phone uses, and you can set it by hand under **Device → Advanced** if the numbers look 1000× off. Phones with two cells in series (many 100 W+ models) report the voltage of one cell; turn on **Dual-cell battery** to show the pack voltage.
+
+## Build
+
+You don't need Android Studio. Push this folder to a GitHub repository and the **Build APK** workflow will build a release APK. Download `GlassBypass.apk` from the run's **Artifacts** section (it downloads as a plain APK, no zip).
+
+To build locally instead, install JDK 17 and the Android SDK, then run:
+
+```
+./gradlew :app:assembleRelease
+```
+
+### Signing (recommended)
+
+Without a key, CI signs each build with a new throwaway debug key, so you'd need to uninstall before installing a newer build. To keep one signature, create a keystore once:
+
+```
+keytool -genkeypair -v -keystore release.jks -alias bypass -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | `base64 -w0 release.jks` output |
+| `SIGNING_STORE_PASSWORD` | keystore password |
+| `SIGNING_KEY_ALIAS` | `bypass` |
+| `SIGNING_KEY_PASSWORD` | key password |
+
+Never commit `release.jks` (it's in `.gitignore`).
+
+## Project layout
+
+```
+Bypass-Charging/
+├── .github/
+│   └── workflows/
+│       └── build.yml                  CI: builds the release APK
+├── app/
+│   ├── build.gradle.kts               App module, dependencies, signing
+│   ├── proguard-rules.pro
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── java/dev/glassbypass/
+│       │   ├── MainActivity.kt        Entry point, edge-to-edge, polling lifecycle
+│       │   ├── core/
+│       │   │   ├── RootShell.kt       Persistent su shell
+│       │   │   ├── BypassController.kt  Node detection, read/write with verify
+│       │   │   ├── Telemetry.kt       Current, voltage, temperature, battery health
+│       │   │   ├── Automation.kt      Charge-limit and unplug rules
+│       │   │   ├── Prefs.kt           Settings
+│       │   │   └── Log.kt             In-app activity log
+│       │   ├── service/
+│       │   │   ├── BypassService.kt   Foreground watcher for automation
+│       │   │   ├── BypassTileService.kt  Quick Settings tile
+│       │   │   └── BootReceiver.kt    Restarts the watcher after reboot
+│       │   └── ui/
+│       │       ├── MainScreen.kt      Screen layout and cards
+│       │       ├── MainViewModel.kt   State, polling, actions
+│       │       ├── Glass.kt           Glass card, switch, slider, sparkline
+│       │       └── Visuals.kt         Aurora background, battery ring, power flow
+│       └── res/                       Icons, theme, strings
+├── gradle/wrapper/                    Gradle 8.14.3 wrapper
+├── build.gradle.kts
+├── settings.gradle.kts
+└── gradle.properties
+```
+
+## Safety
+
+This app writes to a vendor kernel interface. It only uses nodes that read as `0`/`1` and verifies each write, but kernels differ between devices and firmware versions. Use at your own risk, and keep an eye on temperatures the first time you try it.
