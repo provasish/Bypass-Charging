@@ -7,6 +7,11 @@ plugins {
 // CI passes the run number so every build installs as an upgrade.
 val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
 
+// Builds from a version tag (v1.0) are named after it; others after the run.
+val tagVersion = System.getenv("GITHUB_REF_NAME")
+    ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
+    ?.removePrefix("v")
+
 // Optional stable release key (see README). Without it, release builds are
 // signed with the debug key so the APK is still installable.
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE")
@@ -20,7 +25,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = ciRun ?: 1
-        versionName = if (ciRun != null) "1.0.$ciRun" else "1.0.0"
+        versionName = tagVersion ?: if (ciRun != null) "1.0.$ciRun" else "1.0.0"
     }
 
     signingConfigs {
