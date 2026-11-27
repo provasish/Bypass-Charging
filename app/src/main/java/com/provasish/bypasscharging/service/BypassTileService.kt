@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.provasish.bypasscharging.R
 import com.provasish.bypasscharging.core.BypassController
 import com.provasish.bypasscharging.core.Prefs
 import com.provasish.bypasscharging.core.RootShell
@@ -46,7 +47,7 @@ class BypassTileService : TileService() {
             true -> Tile.STATE_ACTIVE
             false -> Tile.STATE_INACTIVE
         }
-        tile.label = "Bypass"
+        tile.label = getString(R.string.tile_label)
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = when (on) {
                 null -> "Unavailable"
