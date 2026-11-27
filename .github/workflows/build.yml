@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # needed to publish the GitHub Release on tag builds
 
 jobs:
   build:
@@ -54,3 +54,18 @@ jobs:
           path: BypassCharging.apk
           archive: false
           retention-days: 30
+
+      # Version-tag builds also publish a GitHub Release with the APK, so it
+      # can be downloaded without signing in.
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Bypass Charging ${{ github.ref_name }}
+          files: BypassCharging.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            Root app for bypass charging on OnePlus, Oppo and Realme phones.
+
+            **Install:** download `BypassCharging.apk` below and open it on your phone, or run `adb install -r BypassCharging.apk`. Requires root (Magisk, KernelSU or APatch) and Android 10+.
