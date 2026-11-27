@@ -1,9 +1,10 @@
 name: Build APK
 
+# Builds only when asked: push a version tag (git tag v1.1 && git push --tags)
+# or press "Run workflow" on the Actions tab. Ordinary commits don't build.
 on:
   push:
-    branches: [main]
-  pull_request:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
