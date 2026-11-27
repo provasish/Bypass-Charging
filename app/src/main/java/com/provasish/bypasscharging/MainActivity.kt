@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.provasish.bypasscharging.ui.AppTypography
 import com.provasish.bypasscharging.ui.MainScreen
 import com.provasish.bypasscharging.ui.MainViewModel
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(colorScheme = darkColorScheme(), typography = AppTypography) {
                 val state by vm.state.collectAsStateWithLifecycle()
                 MainScreen(vm, state)
             }

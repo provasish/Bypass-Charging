@@ -285,7 +285,7 @@ private fun StatTile(label: String, value: String, unit: String, history: List<F
                 color = Glass.Text,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                style = androidx.compose.ui.text.TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
                 maxLines = 1,
             )
             Text(unit, color = Glass.Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))

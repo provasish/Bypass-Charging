@@ -102,9 +102,11 @@ Bypass-Charging/
 │       │       ├── MainScreen.kt      Screen layout and cards
 │       │       ├── MainViewModel.kt   State, polling, actions
 │       │       ├── Glass.kt           Glass card, switch, slider, sparkline
+│       │       ├── Type.kt            Source Serif 4 typography
 │       │       └── Visuals.kt         Aurora background, battery ring, power flow
-│       └── res/                       Icons, theme, strings
+│       └── res/                       Icons, fonts, theme, strings
 ├── gradle/wrapper/                    Gradle 8.14.3 wrapper
+├── licenses/                         Font license (SIL OFL 1.1)
 ├── build.gradle.kts
 ├── settings.gradle.kts
 └── gradle.properties

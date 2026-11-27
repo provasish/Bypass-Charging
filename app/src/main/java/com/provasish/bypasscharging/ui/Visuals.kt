@@ -198,10 +198,11 @@ fun BatteryRing(
                 Text(
                     if (level >= 0) "$level" else "--",
                     style = TextStyle(
+                        fontFamily = AppFont,
                         color = Glass.Text,
                         fontSize = 72.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-3).sp,
+                        letterSpacing = (-1.5).sp,
                         fontFeatureSettings = "tnum",
                     ),
                 )
@@ -222,7 +223,7 @@ fun BatteryRing(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -299,7 +300,7 @@ fun PowerFlow(
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
                         )
                     }
                 }
