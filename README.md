@@ -1,4 +1,4 @@
-# Bypass
+# Bypass Charging
 
 A root app for **bypass charging on OnePlus, Oppo and Realme (Oplus) phones**, with a frosted-glass UI in Jetpack Compose.
 
