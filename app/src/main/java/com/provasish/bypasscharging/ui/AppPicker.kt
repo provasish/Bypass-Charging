@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,14 +87,19 @@ fun AppIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Full-screen glass sheet for choosing the apps that trigger bypass. */
+/**
+ * Full-screen sheet for choosing the apps that trigger bypass.
+ *
+ * It paints its own opaque backdrop (the mesh gradient under a frosted dark
+ * layer) instead of a live blur: a screen-sized blur inside an animating
+ * layer rendered translucent and offset, letting the main screen show
+ * through. Its inner cards use the translucent fallback for the same reason.
+ */
 @Composable
-fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
+fun AppPicker(state: UiState, vm: MainViewModel, mode: Mode, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     // Also covers the sheet being restored after the process was killed.
     LaunchedEffect(Unit) { vm.loadApps() }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     val selected = state.settings.autoApps
     // Selected apps first, then alphabetical; order frozen while the sheet is
@@ -107,15 +113,35 @@ fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
         if (q.isEmpty()) ordered
         else ordered.filter { it.label.contains(q, ignoreCase = true) || it.pkg.contains(q, ignoreCase = true) }
     }
-    val haze = LocalHaze.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Swallow taps so they don't reach the screen underneath.
+            .clickable(interactionSource = null, indication = null) {},
+    ) {
+        AuroraBackground(mode, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Color(0x8C0A0C14)))
+        CompositionLocalProvider(LocalHaze provides null) {
+            PickerContent(state, vm, onClose, query, { query = it }, selected, shown)
+        }
+    }
+}
 
+@Composable
+private fun PickerContent(
+    state: UiState,
+    vm: MainViewModel,
+    onClose: () -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    selected: Set<String>,
+    shown: List<AppEntry>,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Column(
         Modifier
             .fillMaxSize()
-            .background(Glass.Base.copy(alpha = 0.6f))
-            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Glass.Base))
-            // Swallow taps so they don't reach the screen underneath.
-            .clickable(interactionSource = null, indication = null) {}
             .statusBarsPadding()
             .padding(horizontal = 18.dp),
     ) {
@@ -184,7 +210,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
         ) {
             BasicTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = onQuery,
                 singleLine = true,
                 textStyle = TextStyle(color = Glass.Text, fontSize = 16.sp, fontFamily = AppFont),
                 cursorBrush = SolidColor(Glass.Green),

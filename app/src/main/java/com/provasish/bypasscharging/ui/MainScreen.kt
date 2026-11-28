@@ -115,10 +115,10 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
 
             AnimatedVisibility(
                 visible = showPicker,
-                enter = slideInVertically { it / 3 } + fadeIn(),
-                exit = slideOutVertically { it / 3 } + fadeOut(),
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
             ) {
-                AppPicker(state, vm, onClose = { showPicker = false })
+                AppPicker(state, vm, mode, onClose = { showPicker = false })
             }
 
             Toast(state.message, onDismiss = vm::clearMessage, modifier = Modifier.align(Alignment.BottomCenter))
