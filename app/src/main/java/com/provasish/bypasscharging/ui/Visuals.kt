@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextStyle
@@ -54,19 +53,25 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What the hardware is doing, which drives every colour in the UI. */
-enum class Mode(val accent: Color, val glowA: Color, val glowB: Color, val glowC: Color) {
-    BYPASS(Glass.Green, Color(0xFF10B981), Color(0xFF06B6D4), Color(0xFF6366F1)),
-    CHARGING(Glass.Blue, Color(0xFF3B82F6), Color(0xFFA855F7), Color(0xFF06B6D4)),
-    BATTERY(Glass.Amber, Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF8B5CF6)),
+enum class Mode(
+    val accent: Color,
+    val glowA: Color,
+    val glowB: Color,
+    val glowC: Color,
+    val glowD: Color,
+    val base: Color,
+) {
+    BYPASS(Glass.Green, Color(0xFF10B981), Color(0xFF0891B2), Color(0xFF4F46E5), Color(0xFF14B8A6), Color(0xFF03110F)),
+    CHARGING(Glass.Blue, Color(0xFF2563EB), Color(0xFF7C3AED), Color(0xFF0EA5E9), Color(0xFFC026D3), Color(0xFF050A1C)),
+    BATTERY(Glass.Amber, Color(0xFFF59E0B), Color(0xFFDB2777), Color(0xFFEA580C), Color(0xFF7C3AED), Color(0xFF140808)),
 }
 
 /**
- * The scene behind the glass: a deep gradient with glossy colour orbs spread
- * down the screen. Glassmorphism only reads as glass when there are distinct
- * shapes behind the panels to soften, so the orbs have defined edges.
+ * Mesh gradient behind the glass: large, heavily overlapping colour fields
+ * with smooth falloff, so colours blend into each other with no edges.
  *
  * It deliberately doesn't move: every change here forces every glass panel
- * to re-blur. The colours still fade smoothly when the charging mode changes.
+ * to re-blur. The palette still fades smoothly when the charging mode changes.
  */
 @Composable
 fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
@@ -74,54 +79,46 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
     val a by animateColorAsState(mode.glowA, spec, label = "a")
     val b by animateColorAsState(mode.glowB, spec, label = "b")
     val c by animateColorAsState(mode.glowC, spec, label = "c")
+    val d by animateColorAsState(mode.glowD, spec, label = "d")
+    val base by animateColorAsState(mode.base, spec, label = "base")
 
     Canvas(modifier) {
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color(0xFF0B1026),
-                0.5f to Color(0xFF110B24),
-                1f to Glass.Base,
-            ),
-        )
+        drawRect(base)
         val w = size.width
         val h = size.height
 
-        fun orb(color: Color, cx: Float, cy: Float, r: Float) {
+        fun field(color: Color, cx: Float, cy: Float, r: Float, alpha: Float) {
             val center = Offset(cx, cy)
-            // Soft halo so the orb glows into the dark around it.
+            // Gaussian-like falloff: no visible rim, just colour melting out.
             drawCircle(
                 Brush.radialGradient(
-                    0f to color.copy(alpha = 0.32f),
+                    0f to color.copy(alpha = alpha),
+                    0.3f to color.copy(alpha = alpha * 0.78f),
+                    0.6f to color.copy(alpha = alpha * 0.32f),
+                    0.85f to color.copy(alpha = alpha * 0.08f),
                     1f to Color.Transparent,
                     center = center,
-                    radius = r * 1.9f,
-                ),
-                radius = r * 1.9f,
-                center = center,
-            )
-            // Glossy body: lit from the top-left, deeper towards the edge.
-            drawCircle(
-                Brush.radialGradient(
-                    0f to lerp(color, Color.White, 0.45f),
-                    0.55f to color,
-                    1f to lerp(color, Color.Black, 0.35f),
-                    center = center + Offset(-r * 0.4f, -r * 0.45f),
-                    radius = r * 1.6f,
+                    radius = r,
                 ),
                 radius = r,
                 center = center,
             )
         }
 
-        orb(a, w * 0.88f, h * 0.09f, w * 0.40f)
-        orb(b, w * 0.02f, h * 0.30f, w * 0.34f)
-        orb(c, w * 0.62f, h * 0.43f, w * 0.10f)
-        orb(c, w * 0.98f, h * 0.55f, w * 0.30f)
-        orb(a, w * 0.14f, h * 0.71f, w * 0.27f)
-        orb(b, w * 0.82f, h * 0.90f, w * 0.36f)
+        field(a, w * 0.05f, h * 0.02f, w * 1.15f, 0.85f)
+        field(b, w * 1.00f, h * 0.20f, w * 1.05f, 0.75f)
+        field(c, w * 0.10f, h * 0.48f, w * 1.00f, 0.70f)
+        field(d, w * 0.95f, h * 0.68f, w * 0.95f, 0.65f)
+        field(a, w * 0.35f, h * 0.95f, w * 1.10f, 0.70f)
 
-        // Gentle overall dimming keeps white text readable over the orbs.
-        drawRect(Glass.Base.copy(alpha = 0.18f))
+        // Deepen everything slightly so white text stays crisp, a bit more
+        // towards the bottom where the denser cards sit.
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.18f),
+                1f to Color.Black.copy(alpha = 0.38f),
+            ),
+        )
     }
 }
 
