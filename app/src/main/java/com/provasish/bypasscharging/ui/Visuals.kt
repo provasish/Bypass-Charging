@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextStyle
@@ -60,12 +61,12 @@ enum class Mode(val accent: Color, val glowA: Color, val glowB: Color, val glowC
 }
 
 /**
- * Colour fields behind everything. The glass cards blur this, so it needs
- * colour across the whole screen for the glass to read as glass.
+ * The scene behind the glass: a deep gradient with glossy colour orbs spread
+ * down the screen. Glassmorphism only reads as glass when there are distinct
+ * shapes behind the panels to soften, so the orbs have defined edges.
  *
  * It deliberately doesn't move: every change here forces every glass panel
- * to re-blur, so a drifting background made the whole UI drop frames. The
- * colours still fade smoothly when the charging mode changes.
+ * to re-blur. The colours still fade smoothly when the charging mode changes.
  */
 @Composable
 fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
@@ -75,27 +76,52 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
     val c by animateColorAsState(mode.glowC, spec, label = "c")
 
     Canvas(modifier) {
-        drawRect(Glass.Base)
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFF0B1026),
+                0.5f to Color(0xFF110B24),
+                1f to Glass.Base,
+            ),
+        )
         val w = size.width
         val h = size.height
-        fun blob(color: Color, cx: Float, cy: Float, r: Float, alpha: Float) {
+
+        fun orb(color: Color, cx: Float, cy: Float, r: Float) {
             val center = Offset(cx, cy)
+            // Soft halo so the orb glows into the dark around it.
             drawCircle(
                 Brush.radialGradient(
-                    0f to color.copy(alpha = alpha),
-                    0.45f to color.copy(alpha = alpha * 0.45f),
+                    0f to color.copy(alpha = 0.32f),
                     1f to Color.Transparent,
                     center = center,
-                    radius = r,
+                    radius = r * 1.9f,
+                ),
+                radius = r * 1.9f,
+                center = center,
+            )
+            // Glossy body: lit from the top-left, deeper towards the edge.
+            drawCircle(
+                Brush.radialGradient(
+                    0f to lerp(color, Color.White, 0.45f),
+                    0.55f to color,
+                    1f to lerp(color, Color.Black, 0.35f),
+                    center = center + Offset(-r * 0.4f, -r * 0.45f),
+                    radius = r * 1.6f,
                 ),
                 radius = r,
                 center = center,
             )
         }
-        blob(a, w * 0.22f, h * 0.12f, w * 1.0f, 0.70f)
-        blob(b, w * 0.95f, h * 0.38f, w * 0.80f, 0.55f)
-        blob(c, w * 0.10f, h * 0.64f, w * 0.85f, 0.50f)
-        blob(a, w * 0.88f, h * 0.92f, w * 0.90f, 0.45f)
+
+        orb(a, w * 0.88f, h * 0.09f, w * 0.40f)
+        orb(b, w * 0.02f, h * 0.30f, w * 0.34f)
+        orb(c, w * 0.62f, h * 0.43f, w * 0.10f)
+        orb(c, w * 0.98f, h * 0.55f, w * 0.30f)
+        orb(a, w * 0.14f, h * 0.71f, w * 0.27f)
+        orb(b, w * 0.82f, h * 0.90f, w * 0.36f)
+
+        // Gentle overall dimming keeps white text readable over the orbs.
+        drawRect(Glass.Base.copy(alpha = 0.18f))
     }
 }
 
@@ -277,9 +303,7 @@ fun PowerFlow(
                     Box(
                         Modifier
                             .size(bubble)
-                            .clip(CircleShape)
-                            .background(if (lit) tint.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.07f))
-                            .border(1.dp, Color.White.copy(alpha = if (lit) 0.28f else 0.12f), CircleShape),
+                            .glassChip(CircleShape, tint = if (lit) tint.copy(alpha = 0.22f) else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Canvas(Modifier.fillMaxSize().padding(14.dp)) { this.paint(size.minDimension) }

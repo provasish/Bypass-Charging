@@ -158,9 +158,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
                 )
                 Box(
                     Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                        .glassChip(CircleShape)
                         .clickable {
                             scope.launch {
                                 if (!vm.grantUsageAccess()) {
@@ -181,9 +179,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, onClose: () -> Unit) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.09f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                .glassChip(RoundedCornerShape(16.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             BasicTextField(

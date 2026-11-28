@@ -80,32 +80,42 @@ object Glass {
 
     val Style = HazeStyle(
         backgroundColor = Base,
-        // Lighter at the top like real frosted glass catching light.
+        // White frost, brighter at the top like glass catching light.
         tints = listOf(
             HazeTint(
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.13f),
-                    1f to Color.White.copy(alpha = 0.04f),
+                    0f to Color.White.copy(alpha = 0.17f),
+                    1f to Color.White.copy(alpha = 0.07f),
                 ),
             ),
         ),
-        blurRadius = 40.dp,
-        noiseFactor = 0.035f,
-        // Android 10/11 can't blur: use a darker translucent pane instead.
-        fallbackTint = HazeTint(Color(0xD9161922)),
+        // Soft enough that the orbs behind stay recognisable as shapes.
+        blurRadius = 24.dp,
+        // A little grain is what makes it look frosted rather than smoked.
+        noiseFactor = 0.09f,
+        // Android 10/11 can't blur: use a translucent pane instead.
+        fallbackTint = HazeTint(Color(0xCC2A2F45)),
     )
 
     /** Light catching the top-left edge, fading out towards the bottom-right. */
     val Rim = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.50f),
-        0.3f to Color.White.copy(alpha = 0.10f),
-        0.7f to Color.White.copy(alpha = 0.03f),
-        1f to Color.White.copy(alpha = 0.22f),
+        0f to Color.White.copy(alpha = 0.65f),
+        0.25f to Color.White.copy(alpha = 0.18f),
+        0.65f to Color.White.copy(alpha = 0.05f),
+        1f to Color.White.copy(alpha = 0.30f),
     )
 
-    val Sheen = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.08f),
-        0.35f to Color.Transparent,
+    /** Diagonal highlight across the top-left of a panel. */
+    val Sheen = Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.14f),
+        0.4f to Color.White.copy(alpha = 0.02f),
+        0.6f to Color.Transparent,
+    )
+
+    /** Fill for small glass elements that sit on top of a glass panel. */
+    val ChipFill = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.16f),
+        1f to Color.White.copy(alpha = 0.07f),
     )
 }
 
@@ -113,11 +123,18 @@ object Glass {
 fun Modifier.glassBlur(state: HazeState): Modifier =
     hazeEffect(state = state, style = Glass.Style)
 
+/** Frosted fill and lit rim for small glass elements (chips, buttons, bubbles). */
+fun Modifier.glassChip(shape: Shape, tint: Color = Color.Transparent): Modifier =
+    clip(shape)
+        .background(Glass.ChipFill)
+        .background(tint)
+        .border(1.dp, Glass.Rim, shape)
+
 /** Frosted-glass panel: blurred backdrop, soft tint, bright rim and top sheen. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(30.dp),
+    shape: Shape = RoundedCornerShape(28.dp),
     contentPadding: Dp = 18.dp,
     tint: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
@@ -127,10 +144,10 @@ fun GlassCard(
     Column(
         modifier
             .clip(shape)
-            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xD9161922)))
+            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xCC2A2F45)))
             .background(Brush.verticalGradient(listOf(tintColor, tintColor.copy(alpha = tintColor.alpha * 0.3f))))
             .background(Glass.Sheen)
-            .border(1.dp, Glass.Rim, shape)
+            .border(1.2.dp, Glass.Rim, shape)
             .padding(contentPadding),
         content = content,
     )
@@ -295,9 +312,7 @@ fun GlassSlider(
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.16f))
-            .border(1.dp, color.copy(alpha = 0.35f), CircleShape)
+            .glassChip(CircleShape, tint = color.copy(alpha = 0.10f))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -227,12 +227,11 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
 
 @Composable
 private fun BoltBadge(active: Boolean, color: Color) {
-    val bg by animateColorAsState(if (active) color else Color.White.copy(alpha = 0.12f), tween(400), label = "badge")
+    val bg by animateColorAsState(if (active) color else Color.Transparent, tween(400), label = "badge")
     Box(
         Modifier
             .size(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg),
+            .glassChip(RoundedCornerShape(14.dp), tint = bg),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -402,7 +401,7 @@ private fun AppsRow(state: UiState, enabled: Boolean, onClick: () -> Unit) {
                     apps.sorted().take(6).forEach { AppIcon(it, 30.dp) }
                     if (apps.size > 6) {
                         Box(
-                            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)),
+                            Modifier.size(30.dp).glassChip(RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text("+${apps.size - 6}", color = Glass.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -450,8 +449,7 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
                             Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) Glass.Green.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
+                                .glassChip(RoundedCornerShape(12.dp), tint = if (selected) Glass.Green.copy(alpha = 0.14f) else Color.Transparent)
                                 .clickable(enabled = !selected) { vm.selectNode(c.path) }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -540,13 +538,12 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.08f))
+            .glassChip(RoundedCornerShape(14.dp))
             .padding(3.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
-            val bg by animateColorAsState(if (on) Color.White.copy(alpha = 0.22f) else Color.Transparent, label = "seg")
+            val bg by animateColorAsState(if (on) Color.White.copy(alpha = 0.26f) else Color.Transparent, label = "seg")
             Box(
                 Modifier
                     .weight(1f)
@@ -566,9 +563,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
 private fun GlassButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .glassChip(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
