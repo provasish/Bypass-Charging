@@ -91,7 +91,7 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
                     .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 20.dp),
             ) {
                 Header(state)
                 Hero(state, mode)
@@ -103,8 +103,8 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
                         FlowCard(state, mode)
                     }
                 }
-                SectionLabel("Live")
-                StatsGrid(state, mode)
+                SectionLabel("Power")
+                PowerSection(state, mode)
                 SectionLabel("Automation")
                 AutomationCard(state, vm, onOpenPicker = { vm.loadApps(); showPicker = true })
                 SectionLabel("Device")
@@ -133,17 +133,17 @@ private fun Header(state: UiState) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 4.dp, start = 4.dp),
+            .padding(top = 16.dp, start = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Bypass Charging", color = Glass.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(deviceName, color = Glass.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Bypass Charging", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(deviceName, color = Glass.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         when (state.root) {
-            RootStatus.CHECKING -> Pill("Root…", Glass.Faint)
-            RootStatus.GRANTED -> Pill("Root", Glass.Green)
-            RootStatus.DENIED -> Pill("No root", Glass.Red)
+            RootStatus.CHECKING -> StatusLed("Checking root", Glass.Faint)
+            RootStatus.GRANTED -> StatusLed("Root", Glass.Green)
+            RootStatus.DENIED -> StatusLed("No root", Glass.Red)
         }
     }
 }
@@ -175,7 +175,7 @@ private fun Hero(state: UiState, mode: Mode) {
             if (eta != null) "${fmtW(t.powerW)} · ${fmtDuration(eta)} left" else "${fmtW(t.powerW)} draw"
         }
     }
-    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 32.dp), contentAlignment = Alignment.Center) {
         BatteryRing(level = t?.level ?: -1, mode = mode, headline = headline, detail = detail)
     }
 }
@@ -188,11 +188,11 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
         state.scanning -> "Looking for the charging control…"
         state.node == null -> "No Oplus charging control found on this kernel. See Device below."
         state.bypassOn && t?.plugged == true -> "Battery held at ${t.level}%. The charger runs the phone directly, so it stays cooler while gaming."
-        state.bypassOn -> "Will bypass as soon as a charger is connected."
+        state.bypassOn -> "Starts as soon as a charger is connected"
         else -> "Battery charges normally. Turn on to power the phone straight from the charger."
     }
     GlassCard(
-        tint = if (state.bypassOn) mode.accent.copy(alpha = 0.22f) else Color.Transparent,
+        tint = if (state.bypassOn) mode.accent.copy(alpha = 0.08f) else Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
@@ -204,12 +204,12 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BoltBadge(active = state.bypassOn, color = mode.accent)
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text("Bypass charging", color = Glass.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (state.bypassOn) "On" else "Off", color = if (state.bypassOn) mode.accent else Glass.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text("Bypass charging", color = Glass.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(if (state.bypassOn) "On" else "Off", color = if (state.bypassOn) mode.accent else Glass.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
             if (state.toggling || state.scanning || state.root == RootStatus.CHECKING) {
-                CircularProgressIndicator(color = Glass.Text, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                CircularProgressIndicator(color = Glass.Muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.size(12.dp))
             }
             GlassSwitch(
@@ -217,28 +217,28 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
                 onCheckedChange = { onToggle() },
                 enabled = state.ready && !state.toggling,
                 accent = Glass.Green,
-                width = 64.dp,
-                height = 38.dp,
+                width = 56.dp,
+                height = 32.dp,
             )
         }
-        Text(subtitle, color = Glass.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp))
+        Text(subtitle, color = Glass.Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
 
 @Composable
 private fun BoltBadge(active: Boolean, color: Color) {
-    val bg by animateColorAsState(if (active) color else Color.Transparent, tween(400), label = "badge")
+    val ink by animateColorAsState(if (active) color else Glass.Muted, tween(160, easing = Glass.Ease), label = "badge")
     Box(
         Modifier
-            .size(46.dp)
-            .glassChip(RoundedCornerShape(14.dp), tint = bg),
+            .size(44.dp)
+            .glassChip(RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(R.drawable.ic_bolt),
             contentDescription = null,
-            tint = if (active) Color.Black else Glass.Text,
-            modifier = Modifier.size(24.dp),
+            tint = ink,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -257,7 +257,7 @@ private fun FlowCard(state: UiState, mode: Mode) {
         1 -> "+${fmtMa(t.currentMa)}"
         else -> "−${fmtMa(t.currentMa)}"
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+    GlassCard(Modifier.fillMaxWidth()) {
         PowerFlow(
             plugged = t.plugged,
             batteryFlow = batteryFlow,
@@ -273,37 +273,54 @@ private fun FlowCard(state: UiState, mode: Mode) {
 }
 
 @Composable
-private fun StatsGrid(state: UiState, mode: Mode) {
+private fun PowerSection(state: UiState, mode: Mode) {
     val t = state.telemetry
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile("Power", t?.let { String.format(Locale.US, "%.2f", it.powerW) } ?: "--", "W", state.power, mode.accent, Modifier.weight(1f))
-            StatTile("Current", t?.let { String.format(Locale.US, "%+.0f", it.currentMa) } ?: "--", "mA", state.current, Glass.Blue, Modifier.weight(1f))
+        // The main chart: battery power over the last minute.
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text("Battery power", color = Glass.Muted, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+                        Figure(t?.let { String.format(Locale.US, "%.2f", it.powerW) } ?: "--", 32)
+                        Text("W", color = Glass.Muted, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                    }
+                }
+                Text("Last minute", color = Glass.Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            PowerChart(state.power, mode.accent, Modifier.fillMaxWidth().height(144.dp).padding(top = 20.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile("Voltage", t?.let { String.format(Locale.US, "%.3f", it.voltageV) } ?: "--", "V", state.voltage, Color(0xFFA78BFA), Modifier.weight(1f))
+            StatTile("Current", t?.let { String.format(Locale.US, "%+.0f", it.currentMa).replace('-', '\u2212') } ?: "--", "mA", Modifier.weight(1f))
+            StatTile("Voltage", t?.let { String.format(Locale.US, "%.2f", it.voltageV) } ?: "--", "V", Modifier.weight(1f))
             val hot = (t?.tempC ?: 0.0) >= 42
-            StatTile("Temperature", t?.let { String.format(Locale.US, "%.1f", it.tempC) } ?: "--", "°C", state.temp, if (hot) Glass.Red else Glass.Amber, Modifier.weight(1f))
+            StatTile("Temp", t?.let { String.format(Locale.US, "%.1f", it.tempC) } ?: "--", "\u00B0C", Modifier.weight(1f), warn = hot)
         }
     }
 }
 
+/** A tabular reading in the type scale's figure style. */
 @Composable
-private fun StatTile(label: String, value: String, unit: String, history: List<Float>, color: Color, modifier: Modifier) {
-    GlassCard(modifier, shape = RoundedCornerShape(26.dp), contentPadding = 16.dp) {
-        Text(label, color = Glass.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-            Text(
-                value,
-                color = Glass.Text,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
-                maxLines = 1,
-            )
-            Text(unit, color = Glass.Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+private fun Figure(text: String, size: Int, color: Color = Glass.Text) {
+    Text(
+        text,
+        color = color,
+        fontSize = size.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        style = androidx.compose.ui.text.TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
+    )
+}
+
+/** A stat card is a label and a number, nothing else. */
+@Composable
+private fun StatTile(label: String, value: String, unit: String, modifier: Modifier, warn: Boolean = false) {
+    GlassCard(modifier, shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
+        Text(label, color = Glass.Muted, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
+            Figure(value, 22, if (warn) Glass.Red else Glass.Text)
+            Text(unit, color = Glass.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         }
-        Sparkline(history, color, Modifier.fillMaxWidth().height(38.dp).padding(top = 8.dp))
     }
 }
 
@@ -324,14 +341,14 @@ private fun AutomationCard(state: UiState, vm: MainViewModel, onOpenPicker: () -
     GlassCard(Modifier.fillMaxWidth()) {
         SwitchRow(
             title = "Off when unplugged",
-            subtitle = "Restore normal charging when the cable comes out, so the next plug-in charges.",
+            subtitle = "Restore normal charging when the cable comes out, so the next plug-in charges",
             checked = s.autoOffOnUnplug,
             onCheckedChange = { askNotifications(); vm.setAutoOff(it) },
         )
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Glass.Hairline))
         SwitchRow(
             title = "Charge limit",
-            subtitle = if (s.limitEnabled) "Bypass starts at $limitDraft% and charging resumes below ${limitDraft - 3}%." else "Stop charging at a set level to slow battery wear.",
+            subtitle = if (s.limitEnabled) "Bypass starts at $limitDraft% and charging resumes below ${limitDraft - 3}%" else "Stop charging at a set level to slow battery wear",
             checked = s.limitEnabled,
             onCheckedChange = { askNotifications(); vm.setLimitEnabled(it) },
             enabled = state.ready,
@@ -342,9 +359,9 @@ private fun AutomationCard(state: UiState, vm: MainViewModel, onOpenPicker: () -
             exit = shrinkVertically() + fadeOut(),
         ) {
             Column {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Limit", color = Glass.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text("$limitDraft%", color = Glass.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Limit", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Figure("$limitDraft%", 20)
                 }
                 GlassSlider(
                     value = limitDraft,
@@ -362,13 +379,14 @@ private fun AutomationCard(state: UiState, vm: MainViewModel, onOpenPicker: () -
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Glass.Hairline))
         AppsRow(state, enabled = state.ready, onClick = { askNotifications(); onOpenPicker() })
         Text(
-            "Automation runs a small background watcher with a silent notification.",
+            "Automation runs a small background watcher with a silent notification",
             color = Glass.Faint,
             fontSize = 12.sp,
-            modifier = Modifier.padding(top = 8.dp),
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(top = 12.dp),
         )
     }
 }
@@ -379,38 +397,47 @@ private fun AppsRow(state: UiState, enabled: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Bypass for apps", color = Glass.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text("Bypass for apps", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(
                 when {
-                    apps.isEmpty() -> "Pick games or apps that should run straight off the charger."
-                    !state.usageAccess -> "Needs usage access. Tap to grant."
-                    else -> "On while ${if (apps.size == 1) "this app is" else "these apps are"} open and charging."
+                    apps.isEmpty() -> "Pick games or apps that should run straight off the charger"
+                    !state.usageAccess -> "Needs usage access, tap to grant"
+                    else -> "On while ${if (apps.size == 1) "this app is" else "these apps are"} open and charging"
                 },
                 color = if (apps.isNotEmpty() && !state.usageAccess) Glass.Amber else Glass.Muted,
                 fontSize = 13.sp,
-                lineHeight = 17.sp,
+                lineHeight = 20.sp,
+                modifier = Modifier.padding(top = 4.dp),
             )
             if (apps.isNotEmpty()) {
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    apps.sorted().take(6).forEach { AppIcon(it, 30.dp) }
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    apps.sorted().take(6).forEach { AppIcon(it, 28.dp) }
                     if (apps.size > 6) {
                         Box(
-                            Modifier.size(30.dp).glassChip(RoundedCornerShape(8.dp)),
+                            Modifier.size(28.dp).glassChip(RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("+${apps.size - 6}", color = Glass.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("+${apps.size - 6}", color = Glass.Muted, fontSize = 12.sp)
                         }
                     }
                 }
             }
         }
-        Pill(if (apps.isEmpty()) "Add" else "${apps.size}", if (apps.isEmpty()) Glass.Blue else Glass.Green)
+        Text(
+            when (apps.size) {
+                0 -> "Add  \u203A"
+                1 -> "1 app  \u203A"
+                else -> "${apps.size} apps  \u203A"
+            },
+            color = Glass.Muted,
+            fontSize = 13.sp,
+        )
     }
 }
 
@@ -428,63 +455,62 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .clickable { expanded = !expanded }
-                .padding(vertical = 10.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Advanced", color = Glass.Blue, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text("Advanced", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text(if (expanded) "Hide" else "Show", color = Glass.Muted, fontSize = 13.sp)
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column {
                 state.node?.let {
-                    Text(it, color = Glass.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 10.dp))
+                    Text(it, color = Glass.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(bottom = 12.dp))
                 }
                 if (state.candidates.size > 1) {
-                    Text("Other controls found", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    Text("Other controls found", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
                     state.candidates.forEach { c ->
                         val selected = c.path == state.node
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .glassChip(RoundedCornerShape(12.dp), tint = if (selected) Glass.Green.copy(alpha = 0.14f) else Color.Transparent)
+                                .padding(vertical = 4.dp)
+                                .glassChip(RoundedCornerShape(10.dp), tint = if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
                                 .clickable(enabled = !selected) { vm.selectNode(c.path) }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(c.name, color = Glass.Text, fontSize = 14.sp)
                                 Text(c.path, color = Glass.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            if (selected) Text("In use", color = Glass.Green, fontSize = 12.sp)
+                            if (selected) StatusLed("In use", Glass.Green)
                         }
                     }
                 }
                 SwitchRow(
                     title = "Dual-cell battery",
-                    subtitle = "Doubles the reported voltage on phones with two cells in series (many 100W+ models).",
+                    subtitle = "Doubles the reported voltage on phones with two cells in series, common on 100W and faster models",
                     checked = s.dualCell,
                     onCheckedChange = vm::setDualCell,
-                    accent = Glass.Blue,
                 )
-                Text("Current unit", color = Glass.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                Text("If current looks 1000× off, pick the unit by hand.", color = Glass.Muted, fontSize = 13.sp)
+                Text("Current unit", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                Text("If current looks 1000× off, pick the unit by hand", color = Glass.Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
                 Segmented(
                     options = listOf(CurrentUnit.AUTO to "Auto", CurrentUnit.MILLIAMPS to "mA", CurrentUnit.MICROAMPS to "µA"),
                     selected = s.currentUnit,
                     onSelect = vm::setCurrentUnit,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton("Re-scan nodes", onClick = vm::rescan)
                     if (state.root != RootStatus.GRANTED) GlassButton("Retry root", onClick = vm::retryRoot)
                 }
                 if (state.log.isNotEmpty()) {
-                    Text("Activity", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+                    Text("Activity", color = Glass.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     state.log.take(12).forEach {
-                        Text(it, color = Glass.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
+                        Text(it, color = Glass.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp)
                     }
                 }
             }
@@ -500,7 +526,7 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
 private fun Footer() {
     val uri = LocalUriHandler.current
     Column(
-        Modifier.fillMaxWidth().padding(top = 28.dp),
+        Modifier.fillMaxWidth().padding(top = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Bypass Charging by provasish", color = Glass.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -508,11 +534,11 @@ private fun Footer() {
             "Free software under GPL-3.0 · No warranty",
             color = Glass.Faint,
             fontSize = 12.sp,
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
         Text(
             "github.com/provasish/Bypass-Charging",
-            color = Glass.Blue,
+            color = Glass.Muted,
             fontSize = 12.sp,
             modifier = Modifier
                 .padding(top = 4.dp)
@@ -527,7 +553,7 @@ private const val SOURCE_URL = "https://github.com/provasish/Bypass-Charging"
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().hairline().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().hairline().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Glass.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(value, color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
@@ -538,22 +564,22 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
     Row(
         modifier
             .fillMaxWidth()
-            .glassChip(RoundedCornerShape(14.dp))
-            .padding(3.dp),
+            .glassChip(RoundedCornerShape(10.dp))
+            .padding(4.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
-            val bg by animateColorAsState(if (on) Color.White.copy(alpha = 0.26f) else Color.Transparent, label = "seg")
+            val bg by animateColorAsState(if (on) Color.White.copy(alpha = 0.12f) else Color.Transparent, tween(160, easing = Glass.Ease), label = "seg")
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(bg)
                     .clickable { onSelect(value) }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = Glass.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                Text(label, color = if (on) Glass.Text else Glass.Muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
             }
         }
     }
@@ -563,7 +589,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
 private fun GlassButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .glassChip(CircleShape)
+            .glassChip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -574,13 +600,13 @@ private fun GlassButton(text: String, onClick: () -> Unit) {
 @Composable
 private fun RootCard(onRetry: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Root access needed", color = Glass.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text("Root access needed", color = Glass.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         Text(
             "Bypass charging writes to a kernel switch, which needs root. Grant access in Magisk, KernelSU or APatch, then try again. Live readings below still work without it.",
             color = Glass.Muted,
             fontSize = 13.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+            lineHeight = 20.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
         )
         GlassButton("Try again", onClick = onRetry)
     }
@@ -599,11 +625,11 @@ private fun Toast(message: String?, onDismiss: () -> Unit, modifier: Modifier = 
     }
     AnimatedVisibility(
         visible = message != null,
-        enter = slideInVertically { it } + fadeIn(),
-        exit = slideOutVertically { it } + fadeOut(),
+        enter = slideInVertically(tween(300, easing = Glass.Ease)) { it / 8 } + fadeIn(tween(300, easing = Glass.Ease)),
+        exit = fadeOut(tween(160, easing = Glass.Ease)),
         modifier = modifier.navigationBarsPadding().padding(16.dp),
     ) {
-        GlassCard(shape = RoundedCornerShape(20.dp), contentPadding = 14.dp) {
+        GlassCard(shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
             Text(message ?: last[0], color = Glass.Text, fontSize = 14.sp)
         }
     }

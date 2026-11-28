@@ -120,7 +120,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, mode: Mode, onClose: () -> Unit
             .clickable(interactionSource = null, indication = null) {},
     ) {
         AuroraBackground(mode, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color(0x8C0A0C14)))
+        Box(Modifier.fillMaxSize().background(Glass.Base.copy(alpha = 0.72f)))
         CompositionLocalProvider(LocalHaze provides null) {
             PickerContent(state, vm, onClose, query, { query = it }, selected, shown)
         }
@@ -143,48 +143,51 @@ private fun PickerContent(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 20.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Choose apps", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Choose apps", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Medium)
                 Text(
                     if (selected.isEmpty()) "None selected" else "${selected.size} selected",
                     color = Glass.Muted,
                     fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            // Primary action on dark: off-white from the ramp with dark text.
             Box(
                 Modifier
-                    .clip(CircleShape)
-                    .background(Glass.Green)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Glass.Text)
                     .clickable(onClick = onClose)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
-                Text("Done", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Done", color = Glass.Base, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         }
 
         Text(
-            "Bypass turns on when one of these apps opens with the charger connected, and back off when you leave it.",
+            "Bypass turns on when one of these apps opens with the charger connected, and back off when you leave it",
             color = Glass.Muted,
             fontSize = 13.sp,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(top = 10.dp, bottom = 12.dp),
+            lineHeight = 20.sp,
+            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
         )
 
         if (!state.usageAccess) {
-            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentPadding = 14.dp, tint = Glass.Amber.copy(alpha = 0.16f)) {
-                Text("Usage access needed", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            GlassCard(Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
+                StatusLed("Usage access needed", Glass.Amber)
                 Text(
                     "Lets the app see which app is on screen. Nothing leaves your phone.",
                     color = Glass.Muted,
                     fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                    lineHeight = 20.sp,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                 )
                 Box(
                     Modifier
-                        .glassChip(CircleShape)
+                        .glassChip(RoundedCornerShape(10.dp))
                         .clickable {
                             scope.launch {
                                 if (!vm.grantUsageAccess()) {
@@ -194,7 +197,7 @@ private fun PickerContent(
                                 }
                             }
                         }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Text("Grant access", color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
@@ -205,18 +208,18 @@ private fun PickerContent(
         Box(
             Modifier
                 .fillMaxWidth()
-                .glassChip(RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .glassChip(RoundedCornerShape(10.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = TextStyle(color = Glass.Text, fontSize = 16.sp, fontFamily = AppFont),
-                cursorBrush = SolidColor(Glass.Green),
+                textStyle = TextStyle(color = Glass.Text, fontSize = 15.sp, fontFamily = AppFont),
+                cursorBrush = SolidColor(Glass.Text),
                 modifier = Modifier.fillMaxWidth(),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("Search apps", color = Glass.Faint, fontSize = 16.sp)
+                    if (query.isEmpty()) Text("Search", color = Glass.Faint, fontSize = 15.sp)
                     inner()
                 },
             )
@@ -224,12 +227,12 @@ private fun PickerContent(
 
         if (state.loadingApps) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Glass.Text, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                CircularProgressIndicator(color = Glass.Muted, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
             ) {
                 items(shown, key = { it.pkg }) { app ->
@@ -237,18 +240,18 @@ private fun PickerContent(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (on) Glass.Green.copy(alpha = 0.12f) else Color.Transparent)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (on) Glass.Raised else Color.Transparent)
                             .clickable { vm.setAppSelected(app.pkg, !on) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppIcon(app.pkg, 42.dp)
+                        AppIcon(app.pkg, 40.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(app.label, color = Glass.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(app.pkg, color = Glass.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.label, color = Glass.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.pkg, color = Glass.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        GlassSwitch(checked = on, onCheckedChange = { vm.setAppSelected(app.pkg, it) }, width = 48.dp, height = 29.dp)
+                        GlassSwitch(checked = on, onCheckedChange = { vm.setAppSelected(app.pkg, it) }, width = 48.dp, height = 28.dp)
                     }
                 }
                 if (shown.isEmpty()) {
@@ -257,7 +260,7 @@ private fun PickerContent(
                             "No apps match “$query”",
                             color = Glass.Muted,
                             fontSize = 14.sp,
-                            modifier = Modifier.fillMaxWidth().padding(top = 30.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
                         )
                     }
                 }

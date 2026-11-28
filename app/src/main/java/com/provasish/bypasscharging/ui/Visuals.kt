@@ -4,23 +4,20 @@
 package com.provasish.bypasscharging.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,50 +48,47 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** What the hardware is doing, which drives every colour in the UI. */
-enum class Mode(
-    val accent: Color,
-    val glowA: Color,
-    val glowB: Color,
-    val glowC: Color,
-    val glowD: Color,
-    val base: Color,
-) {
-    BYPASS(Glass.Green, Color(0xFF10B981), Color(0xFF0891B2), Color(0xFF4F46E5), Color(0xFF14B8A6), Color(0xFF03110F)),
-    CHARGING(Glass.Blue, Color(0xFF2563EB), Color(0xFF7C3AED), Color(0xFF0EA5E9), Color(0xFFC026D3), Color(0xFF050A1C)),
-    BATTERY(Glass.Amber, Color(0xFFF59E0B), Color(0xFFDB2777), Color(0xFFEA580C), Color(0xFF7C3AED), Color(0xFF140808)),
+/**
+ * What the hardware is doing. Each state has one indicator colour (the
+ * accent) and two deep shades of the same hue for the backdrop.
+ */
+enum class Mode(val accent: Color, val fieldA: Color, val fieldB: Color) {
+    BYPASS(Glass.Green, Color(0xFF1F7A5A), Color(0xFF155E62)),
+    CHARGING(Glass.Blue, Color(0xFF2B5CA8), Color(0xFF1D4276)),
+    BATTERY(Glass.Amber, Color(0xFF8A5B1F), Color(0xFF65401B)),
 }
 
 /**
- * Mesh gradient behind the glass: large, heavily overlapping colour fields
- * with smooth falloff, so colours blend into each other with no edges.
+ * The mesh behind the glass: a graphite field with two broad, soft washes
+ * in the current state's hue. One hue at a time, so the backdrop reads as
+ * the room's light rather than decoration.
  *
- * It deliberately doesn't move: every change here forces every glass panel
- * to re-blur. The palette still fades smoothly when the charging mode changes.
+ * It doesn't move: every change here makes every glass panel re-blur. The
+ * hue still fades when the charging state changes.
  */
 @Composable
 fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
-    val spec = tween<Color>(1200)
-    val a by animateColorAsState(mode.glowA, spec, label = "a")
-    val b by animateColorAsState(mode.glowB, spec, label = "b")
-    val c by animateColorAsState(mode.glowC, spec, label = "c")
-    val d by animateColorAsState(mode.glowD, spec, label = "d")
-    val base by animateColorAsState(mode.base, spec, label = "base")
+    val spec = tween<Color>(600, easing = Glass.Ease)
+    val a by animateColorAsState(mode.fieldA, spec, label = "a")
+    val b by animateColorAsState(mode.fieldB, spec, label = "b")
 
     Canvas(modifier) {
-        drawRect(base)
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color(0xFF131417),
+                1f to Glass.Base,
+            ),
+        )
         val w = size.width
         val h = size.height
 
         fun field(color: Color, cx: Float, cy: Float, r: Float, alpha: Float) {
             val center = Offset(cx, cy)
-            // Gaussian-like falloff: no visible rim, just colour melting out.
             drawCircle(
                 Brush.radialGradient(
                     0f to color.copy(alpha = alpha),
-                    0.3f to color.copy(alpha = alpha * 0.78f),
-                    0.6f to color.copy(alpha = alpha * 0.32f),
-                    0.85f to color.copy(alpha = alpha * 0.08f),
+                    0.4f to color.copy(alpha = alpha * 0.6f),
+                    0.75f to color.copy(alpha = alpha * 0.18f),
                     1f to Color.Transparent,
                     center = center,
                     radius = r,
@@ -105,26 +98,14 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
             )
         }
 
-        field(a, w * 0.05f, h * 0.02f, w * 1.15f, 0.85f)
-        field(b, w * 1.00f, h * 0.20f, w * 1.05f, 0.75f)
-        field(c, w * 0.10f, h * 0.48f, w * 1.00f, 0.70f)
-        field(d, w * 0.95f, h * 0.68f, w * 0.95f, 0.65f)
-        field(a, w * 0.35f, h * 0.95f, w * 1.10f, 0.70f)
-
-        // Deepen everything slightly so white text stays crisp, a bit more
-        // towards the bottom where the denser cards sit.
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.18f),
-                1f to Color.Black.copy(alpha = 0.38f),
-            ),
-        )
+        field(a, w * 0.15f, h * 0.06f, w * 1.25f, 0.75f)
+        field(b, w * 1.00f, h * 0.58f, w * 1.10f, 0.55f)
     }
 }
 
 /**
- * Activity-ring style battery gauge: tick dial, gradient arc with a glowing
- * end cap, and the percentage with status inside.
+ * The instrument: a dial of ticks with the battery level as a solid arc in
+ * the state colour, and the reading in the middle.
  */
 @Composable
 fun BatteryRing(
@@ -133,42 +114,25 @@ fun BatteryRing(
     headline: String,
     detail: String,
     modifier: Modifier = Modifier,
-    diameter: Dp = 260.dp,
+    diameter: Dp = 256.dp,
 ) {
     val sweep by animateFloatAsState(
         (level.coerceIn(0, 100)) / 100f,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = tween(400, easing = Glass.Ease),
         label = "sweep",
     )
-    val accent by animateColorAsState(mode.accent, tween(900), label = "accent")
-    val breathe by rememberInfiniteTransition(label = "breathe").animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "b",
-    )
-    val glow = if (mode == Mode.BATTERY) 0.6f else breathe
+    val accent by animateColorAsState(mode.accent, tween(400, easing = Glass.Ease), label = "accent")
 
     Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(diameter)) {
-            val stroke = 20.dp.toPx()
-            val inset = stroke / 2 + 6.dp.toPx()
+            val stroke = 12.dp.toPx()
+            val inset = stroke / 2 + 4.dp.toPx()
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             val r = arcSize.width / 2
 
-            // Ambient glow.
-            drawCircle(
-                Brush.radialGradient(
-                    0f to accent.copy(alpha = 0.26f * glow),
-                    0.7f to accent.copy(alpha = 0.08f * glow),
-                    1f to Color.Transparent,
-                ),
-                radius = size.minDimension / 2,
-            )
-
-            // Dial ticks inside the ring; the ones already "filled" light up.
-            val ticks = 60
+            // Dial ticks, every 10% a longer one, like a meter face.
+            val ticks = 50
             val tickOuter = r - stroke / 2 - 8.dp.toPx()
             for (i in 0 until ticks) {
                 val f = i / ticks.toFloat()
@@ -177,45 +141,35 @@ fun BatteryRing(
                 val len = if (major) 8.dp.toPx() else 4.dp.toPx()
                 val dir = Offset(cos(angle), sin(angle))
                 drawLine(
-                    if (f <= sweep) accent.copy(alpha = if (major) 0.7f else 0.4f) else Color.White.copy(alpha = if (major) 0.18f else 0.08f),
+                    Color.White.copy(alpha = if (major) 0.28f else 0.12f),
                     center + dir * (tickOuter - len),
                     center + dir * tickOuter,
-                    strokeWidth = if (major) 2.dp.toPx() else 1.2.dp.toPx(),
+                    strokeWidth = 1.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }
 
-            // Track.
             drawArc(
                 Color.White.copy(alpha = 0.08f), 0f, 360f, false,
                 topLeft = topLeft, size = arcSize, style = Stroke(stroke),
             )
-
             rotate(-90f) {
                 drawArc(
-                    Brush.sweepGradient(
-                        0f to accent.copy(alpha = 0.35f),
-                        sweep.coerceAtLeast(0.01f) to accent,
-                        1f to accent.copy(alpha = 0.35f),
-                    ),
-                    0f, 360f * sweep, false,
+                    accent, 0f, 360f * sweep, false,
                     topLeft = topLeft, size = arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
-
-            // Glowing end cap at the tip of the arc.
             if (sweep > 0.005f) {
                 val a = (sweep * 2 * PI - PI / 2).toFloat()
                 val tip = center + Offset(cos(a), sin(a)) * r
-                drawCircle(accent.copy(alpha = 0.35f * glow), stroke * 0.95f, tip)
-                drawCircle(Color.White, stroke * 0.32f, tip)
+                drawCircle(Color.White, stroke * 0.22f, tip)
             }
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(diameter * 0.62f),
+            modifier = Modifier.width(diameter * 0.6f),
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
@@ -223,8 +177,8 @@ fun BatteryRing(
                     style = TextStyle(
                         fontFamily = AppFont,
                         color = Glass.Text,
-                        fontSize = 72.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 64.sp,
+                        fontWeight = FontWeight.Medium,
                         letterSpacing = (-1.5).sp,
                         fontFeatureSettings = "tnum",
                     ),
@@ -232,30 +186,30 @@ fun BatteryRing(
                 Text(
                     "%",
                     color = Glass.Muted,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 14.dp, start = 2.dp),
+                    fontSize = 20.sp,
+                    modifier = Modifier.padding(top = 12.dp, start = 4.dp),
                 )
             }
-            Text(headline, color = accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(headline, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(
                 detail,
                 color = Glass.Muted,
                 fontSize = 13.sp,
-                lineHeight = 17.sp,
+                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = AppFont, fontFeatureSettings = "tnum"),
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
 }
 
 /**
- * Charger -> phone -> battery. Each node is a glass bubble with its label
- * centred underneath; moving dots show where the energy actually goes.
+ * Charger -> phone -> battery. Each node is a raised glass disc with its
+ * label underneath; a lit node gets the indicator LED. Moving dots show
+ * where the energy actually goes (live, so they keep moving).
  */
 @Composable
 fun PowerFlow(
@@ -269,18 +223,17 @@ fun PowerFlow(
     val phase by rememberInfiniteTransition(label = "flow").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)),
         label = "phase",
     )
-    val tint by animateColorAsState(accent, tween(900), label = "tint")
-    val bubble = 58.dp
+    val tint by animateColorAsState(accent, tween(400, easing = Glass.Ease), label = "tint")
+    val node = 56.dp
 
     Box(modifier.fillMaxWidth()) {
-        // Links between the three equal columns, behind the bubbles.
-        Canvas(Modifier.fillMaxWidth().height(bubble)) {
+        Canvas(Modifier.fillMaxWidth().height(node)) {
             val cy = size.height / 2
             val xs = floatArrayOf(size.width / 6, size.width / 2, size.width * 5 / 6)
-            val gap = bubble.toPx() / 2 + 6.dp.toPx()
+            val gap = node.toPx() / 2 + 8.dp.toPx()
             link(xs[0] + gap, xs[1] - gap, cy, if (plugged) 1 else 0, phase, tint)
             link(xs[1] + gap, xs[2] - gap, cy, batteryFlow, phase, tint)
         }
@@ -297,27 +250,25 @@ fun PowerFlow(
                     else -> batteryFlow != 0
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .size(bubble)
-                            .glassChip(CircleShape, tint = if (lit) tint.copy(alpha = 0.22f) else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Canvas(Modifier.fillMaxSize().padding(14.dp)) { this.paint(size.minDimension) }
+                    Box(Modifier.size(node)) {
+                        Box(Modifier.size(node).glassChip(CircleShape), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize().padding(16.dp)) { this.paint(size.minDimension) }
+                        }
+                        if (lit) {
+                            Led(tint, Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp), size = 8.dp)
+                        }
                     }
                     labels.getOrNull(i)?.let { (title, value) ->
                         Text(
-                            title.uppercase(),
+                            title,
                             color = Glass.Faint,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.padding(top = 10.dp),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                         Text(
                             value,
                             color = Glass.Text,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -333,9 +284,9 @@ fun PowerFlow(
 private fun DrawScope.link(x0: Float, x1: Float, y: Float, dir: Int, phase: Float, color: Color) {
     val active = dir != 0
     drawLine(
-        Color.White.copy(alpha = if (active) 0.16f else 0.07f),
+        Color.White.copy(alpha = if (active) 0.14f else 0.06f),
         Offset(x0, y), Offset(x1, y),
-        strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round,
+        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
     )
     if (!active) return
     val len = x1 - x0
@@ -343,21 +294,18 @@ private fun DrawScope.link(x0: Float, x1: Float, y: Float, dir: Int, phase: Floa
     for (i in 0 until dots) {
         var f = (phase + i.toFloat() / dots) % 1f
         if (dir < 0) f = 1f - f
-        // Fade dots in and out at the ends of the line.
         val edge = (minOf(f, 1f - f) * 5f).coerceIn(0f, 1f)
-        val p = Offset(x0 + len * f, y)
-        drawCircle(color.copy(alpha = 0.3f * edge), 7.dp.toPx(), p)
-        drawCircle(color.copy(alpha = edge), 3.dp.toPx(), p)
+        drawCircle(color.copy(alpha = edge), 2.5.dp.toPx(), Offset(x0 + len * f, y))
     }
 }
 
 private fun DrawScope.drawPlug(c: Offset, s: Float, color: Color) {
-    val stroke = Stroke(s * 0.08f, cap = StrokeCap.Round)
+    val stroke = Stroke(s * 0.07f, cap = StrokeCap.Round)
     val bodyW = s * 0.52f
     val bodyH = s * 0.36f
     val top = c.y - s * 0.16f
     for (dx in floatArrayOf(-bodyW * 0.25f, bodyW * 0.25f)) {
-        drawLine(color, Offset(c.x + dx, top - s * 0.24f), Offset(c.x + dx, top), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
+        drawLine(color, Offset(c.x + dx, top - s * 0.24f), Offset(c.x + dx, top), strokeWidth = s * 0.07f, cap = StrokeCap.Round)
     }
     drawRoundRect(
         color, topLeft = Offset(c.x - bodyW / 2, top), size = Size(bodyW, bodyH),
@@ -375,7 +323,7 @@ private fun DrawScope.drawPhone(c: Offset, s: Float, color: Color) {
     val h = s * 0.96f
     drawRoundRect(
         color, topLeft = Offset(c.x - w / 2, c.y - h / 2), size = Size(w, h),
-        cornerRadius = CornerRadius(s * 0.13f), style = Stroke(s * 0.08f),
+        cornerRadius = CornerRadius(s * 0.13f), style = Stroke(s * 0.07f),
     )
     drawLine(
         color, Offset(c.x - w * 0.16f, c.y + h * 0.34f), Offset(c.x + w * 0.16f, c.y + h * 0.34f),
@@ -388,7 +336,7 @@ private fun DrawScope.drawBattery(c: Offset, s: Float, level: Int, fill: Color) 
     val h = s * 0.88f
     val left = c.x - w / 2
     val top = c.y - h / 2 + s * 0.05f
-    val stroke = s * 0.08f
+    val stroke = s * 0.07f
     drawRoundRect(
         Glass.Text, topLeft = Offset(c.x - w * 0.2f, top - s * 0.1f), size = Size(w * 0.4f, s * 0.1f),
         cornerRadius = CornerRadius(s * 0.03f),
