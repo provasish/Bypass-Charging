@@ -47,7 +47,7 @@ Readings come from Android's `BatteryManager`, which doesn't need root. Some Opl
 
 ## Build
 
-You don't need Android Studio. In the GitHub repository, open **Actions → Build APK → Run workflow**, or push a version tag (`git tag v1.1` then `git push --tags`). Ordinary commits don't trigger a build. Download `BypassCharging.apk` from the run's **Artifacts** section (it downloads as a plain APK, no zip).
+You don't need Android Studio. Every push to `main` builds an APK on GitHub Actions (changes that only touch docs or license files are skipped). Pushing a version tag (`git tag v1.1` then `git push --tags`) also publishes a GitHub Release, and **Actions → Build APK → Run workflow** builds on demand. Download `BypassCharging.apk` from the run's **Artifacts** section (it downloads as a plain APK, no zip).
 
 To build locally instead, install JDK 17 and the Android SDK, then run:
 

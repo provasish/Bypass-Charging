@@ -1,10 +1,17 @@
 name: Build APK
 
-# Builds only when asked: push a version tag (git tag v1.1 && git push --tags)
-# or press "Run workflow" on the Actions tab. Ordinary commits don't build.
+# Builds every push to main (except docs-only changes), every version tag
+# (which also publishes a GitHub Release), and manual "Run workflow" runs.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    # Path filters only apply to branch pushes; tags always build.
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'licenses/**'
   workflow_dispatch:
 
 permissions:
