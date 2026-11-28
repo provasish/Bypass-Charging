@@ -246,8 +246,8 @@ fun PowerFlow(
             nodes.forEachIndexed { i, paint ->
                 val lit = when (i) {
                     0 -> plugged
-                    1 -> true
-                    else -> batteryFlow != 0
+                    2 -> batteryFlow != 0
+                    else -> false
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(node)) {

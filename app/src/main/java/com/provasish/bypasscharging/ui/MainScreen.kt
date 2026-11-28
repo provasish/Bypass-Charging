@@ -88,8 +88,8 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
@@ -448,7 +448,7 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
     GlassCard(Modifier.fillMaxWidth()) {
         InfoRow("Control node", state.node?.substringAfterLast('/') ?: if (state.scanning) "Scanning…" else "Not found")
         state.battery?.let { b ->
-            b.healthPercent?.let { InfoRow("Battery health", "$it%  (${b.fullMah} / ${b.designMah} mAh)") }
+            b.healthPercent?.let { InfoRow("Battery health", "$it%", meta = "${b.fullMah} / ${b.designMah} mAh") }
             if (b.healthPercent == null) b.designMah?.let { InfoRow("Design capacity", "$it mAh") }
             b.cycles?.let { InfoRow("Charge cycles", "$it") }
         }
@@ -552,9 +552,12 @@ private fun Footer() {
 private const val SOURCE_URL = "https://github.com/provasish/Bypass-Charging"
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(label: String, value: String, meta: String? = null) {
     Row(Modifier.fillMaxWidth().hairline().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Glass.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        if (meta != null) {
+            Text(meta, color = Glass.Faint, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
+        }
         Text(value, color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -641,7 +644,7 @@ private fun fmtW(w: Double) = String.format(Locale.US, "%.1f W", w)
 private fun estimateHours(capacityMah: Int?, percent: Int, currentMa: Double): Double? {
     if (capacityMah == null || capacityMah <= 0 || abs(currentMa) < 50 || percent <= 0) return null
     val h = capacityMah * percent / 100.0 / abs(currentMa)
-    return h.takeIf { it < 72 }
+    return h.takeIf { it < 24 }
 }
 
 private fun fmtDuration(hours: Double): String {
