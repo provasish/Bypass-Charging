@@ -24,6 +24,8 @@ jobs:
       HAS_SIGNING_KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # full history: the version code is the commit count
 
       - uses: actions/setup-java@v5
         with:

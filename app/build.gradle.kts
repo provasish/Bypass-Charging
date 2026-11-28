@@ -1,20 +1,47 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// CI passes the run number so every build installs as an upgrade.
-val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+// local.properties (git-ignored) holds the SDK path and, optionally, where
+// the signing key lives on this machine.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+// Version code = 100 + number of commits, identical for local and CI builds
+// of the same commit, so a newer build always installs over an older one.
+// (CI checks out full history for this; the +100 keeps it above the old
+// run-number based codes.)
+val commitCount: Int = runCatching {
+    val git = ProcessBuilder("git", "rev-list", "--count", "HEAD")
+        .directory(rootDir)
+        .redirectErrorStream(true)
+        .start()
+    git.inputStream.bufferedReader().readText().trim().toInt()
+}.getOrDefault(0)
 
 // Builds from a version tag (v1.0) are named after it; others after the run.
 val tagVersion = System.getenv("GITHUB_REF_NAME")
     ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
     ?.removePrefix("v")
 
-// Optional stable release key (see README). Without it, release builds are
-// signed with the debug key so the APK is still installable.
-val keystorePath: String? = System.getenv("SIGNING_KEYSTORE")
+// Stable release key (see README): from environment variables (CI) or from
+// local.properties (signing.keystore / signing.passwordFile / signing.alias).
+// Without it, builds fall back to the debug key, which can't update a
+// release install.
+val keystorePath: String? = System.getenv("SIGNING_KEYSTORE") ?: localProps.getProperty("signing.keystore")
+val passwordFromFile: String? = localProps.getProperty("signing.passwordFile")
+    ?.let { file(it) }
+    ?.takeIf { it.exists() }
+    ?.readText()
+    ?.trim()
+val storePasswordValue: String? = System.getenv("SIGNING_STORE_PASSWORD") ?: passwordFromFile
+val keyPasswordValue: String? = System.getenv("SIGNING_KEY_PASSWORD") ?: passwordFromFile
+val keyAliasValue: String = System.getenv("SIGNING_KEY_ALIAS") ?: localProps.getProperty("signing.alias") ?: "bypass"
 
 android {
     namespace = "com.provasish.bypasscharging"
@@ -24,8 +51,8 @@ android {
         applicationId = "com.provasish.bypasscharging"
         minSdk = 29
         targetSdk = 36
-        versionCode = ciRun ?: 1
-        versionName = tagVersion ?: if (ciRun != null) "1.0.$ciRun" else "1.0.0"
+        versionCode = 100 + commitCount
+        versionName = tagVersion ?: "1.0.$commitCount"
     }
 
     signingConfigs {
@@ -34,14 +61,19 @@ android {
                 storeFile = file(keystorePath)
                 // Keys made with openssl are PKCS12; keytool's default is JKS.
                 storeType = if (keystorePath.endsWith(".p12") || keystorePath.endsWith(".pfx")) "pkcs12" else "jks"
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
             }
         }
     }
 
     buildTypes {
+        // Android Studio's Run button builds debug: sign it with the same key
+        // so it can install over (and be updated by) the GitHub releases.
+        debug {
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
