@@ -86,6 +86,10 @@ object Glass {
     val Faint = Color(0xFF9E9EA4)     // muted: meta and captions only
     val Hairline = Color.White.copy(alpha = 0.10f)
     val Raised = Color.White.copy(alpha = 0.06f)
+    /** Card edge, lit from above so panels hold their shape on the dark mesh. */
+    val Edge = Brush.verticalGradient(
+        listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.08f)),
+    )
 
     // State indicators, toned to sit inside the ramp.
     val Green = Color(0xFF4CC38A)
@@ -134,7 +138,7 @@ fun GlassCard(
             .clip(shape)
             .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xE61A1B1F)))
             .background(tintColor)
-            .border(1.dp, Glass.Hairline, shape)
+            .border(1.dp, Glass.Edge, shape)
             .padding(contentPadding),
         content = content,
     )
