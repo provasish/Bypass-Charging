@@ -7,6 +7,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -29,11 +30,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +58,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,7 +151,15 @@ private fun Header(state: UiState) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Bypass Charging", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "Bypass Charging",
+                color = Glass.Text,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(deviceName, color = Glass.Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         when (state.root) {
@@ -175,7 +197,15 @@ private fun Hero(state: UiState, mode: Mode) {
             if (eta != null) "${fmtW(t.powerW)} · ${fmtDuration(eta)} left" else "${fmtW(t.powerW)} draw"
         }
     }
-    Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 32.dp), contentAlignment = Alignment.Center) {
+    // Read as one sentence, not "78", "%", "Charging" as separate stops.
+    val spoken = if (t == null) headline else "Battery ${t.level} percent. $headline. ${detail.replace(" · ", ", ")}"
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 32.dp)
+            .clearAndSetSemantics { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
+    ) {
         BatteryRing(level = t?.level ?: -1, mode = mode, headline = headline, detail = detail)
     }
 }
@@ -191,16 +221,21 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
         state.bypassOn -> "Starts as soon as a charger is connected"
         else -> "Battery charges normally. Turn on to power the phone straight from the charger."
     }
+    val view = LocalView.current
     GlassCard(
         tint = if (state.bypassOn) mode.accent.copy(alpha = 0.08f) else Color.Transparent,
+        // The whole card is the switch, with a press ripple so a tap visibly lands.
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(
+            .clip(RoundedCornerShape(20.dp))
+            .toggleable(
+                value = state.bypassOn,
                 enabled = state.ready && !state.toggling,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                onClick = onToggle,
-            ),
+                role = Role.Switch,
+            ) {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onToggle()
+            },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BoltBadge(active = state.bypassOn, color = mode.accent)
@@ -214,14 +249,14 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
             }
             GlassSwitch(
                 checked = state.bypassOn,
-                onCheckedChange = { onToggle() },
+                onCheckedChange = null,
                 enabled = state.ready && !state.toggling,
                 accent = Glass.Green,
                 width = 56.dp,
                 height = 32.dp,
             )
         }
-        Text(subtitle, color = Glass.Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
+        Text(subtitle, color = Glass.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
 
@@ -257,17 +292,21 @@ private fun FlowCard(state: UiState, mode: Mode) {
         1 -> "+${fmtMa(t.currentMa)}"
         else -> "−${fmtMa(t.currentMa)}"
     }
+    val labels = listOf(
+        "Charger" to (if (t.plugged) t.source else "None"),
+        "Phone" to (if (t.plugged) "On charger" else "On battery"),
+        "Battery" to batteryLabel,
+    )
     GlassCard(Modifier.fillMaxWidth()) {
         PowerFlow(
             plugged = t.plugged,
             batteryFlow = batteryFlow,
             level = t.level,
             accent = mode.accent,
-            labels = listOf(
-                "Charger" to (if (t.plugged) t.source else "None"),
-                "Phone" to (if (t.plugged) "On charger" else "On battery"),
-                "Battery" to batteryLabel,
-            ),
+            labels = labels,
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = "Power flow. " + labels.joinToString(". ") { (k, v) -> "$k: ${v.replace('−', '-')}" }
+            },
         )
     }
 }
@@ -288,13 +327,26 @@ private fun PowerSection(state: UiState, mode: Mode) {
                 }
                 Text("Last minute", color = Glass.Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
             }
-            PowerChart(state.power, mode.accent, Modifier.fillMaxWidth().height(144.dp).padding(top = 20.dp))
+            // A chart is a picture; give screen readers the numbers it shows.
+            val chartSummary = state.power.takeIf { it.isNotEmpty() }?.let {
+                String.format(Locale.US, "Battery power over the last minute. Low %.1f, high %.1f watts.", it.min(), it.max())
+            } ?: "Battery power chart, no readings yet"
+            PowerChart(
+                state.power,
+                mode.accent,
+                Modifier
+                    .fillMaxWidth()
+                    .height(144.dp)
+                    .padding(top = 20.dp)
+                    .semantics { contentDescription = chartSummary },
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile("Current", t?.let { String.format(Locale.US, "%+.0f", it.currentMa).replace('-', '\u2212') } ?: "--", "mA", Modifier.weight(1f))
             StatTile("Voltage", t?.let { String.format(Locale.US, "%.2f", it.voltageV) } ?: "--", "V", Modifier.weight(1f))
             val hot = (t?.tempC ?: 0.0) >= 42
-            StatTile("Temp", t?.let { String.format(Locale.US, "%.1f", it.tempC) } ?: "--", "\u00B0C", Modifier.weight(1f), warn = hot)
+            // Hot is said in words too, not only in red.
+            StatTile(if (hot) "Temp \u00B7 hot" else "Temp", t?.let { String.format(Locale.US, "%.1f", it.tempC) } ?: "--", "\u00B0C", Modifier.weight(1f), warn = hot)
         }
     }
 }
@@ -315,8 +367,8 @@ private fun Figure(text: String, size: Int, color: Color = Glass.Text) {
 /** A stat card is a label and a number, nothing else. */
 @Composable
 private fun StatTile(label: String, value: String, unit: String, modifier: Modifier, warn: Boolean = false) {
-    GlassCard(modifier, shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
-        Text(label, color = Glass.Muted, fontSize = 13.sp)
+    GlassCard(modifier.semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
+        Text(label, color = if (warn) Glass.Red else Glass.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
             Figure(value, 22, if (warn) Glass.Red else Glass.Text)
             Text(unit, color = Glass.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
@@ -398,7 +450,7 @@ private fun AppsRow(state: UiState, enabled: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Choose apps", onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -411,7 +463,7 @@ private fun AppsRow(state: UiState, enabled: Boolean, onClick: () -> Unit) {
                     else -> "On while ${if (apps.size == 1) "this app is" else "these apps are"} open and charging"
                 },
                 color = if (apps.isNotEmpty() && !state.usageAccess) Glass.Amber else Glass.Muted,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 lineHeight = 20.sp,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -456,7 +508,9 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { expanded = !expanded }
+                .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide advanced" else "Show advanced") { expanded = !expanded }
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .heightIn(min = 48.dp)
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -477,13 +531,13 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                                 .glassChip(RoundedCornerShape(10.dp), tint = if (selected) Color.White.copy(alpha = 0.06f) else Color.Transparent)
-                                .clickable(enabled = !selected) { vm.selectNode(c.path) }
+                                .selectable(selected = selected, role = Role.RadioButton) { if (!selected) vm.selectNode(c.path) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(c.name, color = Glass.Text, fontSize = 14.sp)
-                                Text(c.path, color = Glass.Faint, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(c.path, color = Glass.Faint, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (selected) StatusLed("In use", Glass.Green)
                         }
@@ -496,7 +550,7 @@ private fun DeviceCard(state: UiState, vm: MainViewModel) {
                     onCheckedChange = vm::setDualCell,
                 )
                 Text("Current unit", color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                Text("If current looks 1000× off, pick the unit by hand", color = Glass.Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("If current looks 1000× off, pick the unit by hand", color = Glass.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
                 Segmented(
                     options = listOf(CurrentUnit.AUTO to "Auto", CurrentUnit.MILLIAMPS to "mA", CurrentUnit.MICROAMPS to "µA"),
                     selected = s.currentUnit,
@@ -541,10 +595,10 @@ private fun Footer() {
             color = Glass.Muted,
             fontSize = 12.sp,
             modifier = Modifier
-                .padding(top = 4.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { uri.openUri(SOURCE_URL) }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .clickable(role = Role.Button, onClickLabel = "Open source code") { uri.openUri(SOURCE_URL) }
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         )
     }
 }
@@ -568,6 +622,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
         modifier
             .fillMaxWidth()
             .glassChip(RoundedCornerShape(10.dp))
+            .selectableGroup()
             .padding(4.dp),
     ) {
         options.forEach { (value, label) ->
@@ -578,7 +633,8 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
                     .weight(1f)
                     .clip(RoundedCornerShape(6.dp))
                     .background(bg)
-                    .clickable { onSelect(value) }
+                    .selectable(selected = on, role = Role.RadioButton) { onSelect(value) }
+                    .heightIn(min = 40.dp)
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -593,8 +649,10 @@ private fun GlassButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
             .glassChip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
@@ -607,7 +665,7 @@ private fun RootCard(onRetry: () -> Unit) {
         Text(
             "Bypass charging writes to a kernel switch, which needs root. Grant access in Magisk, KernelSU or APatch, then try again. Live readings below still work without it.",
             color = Glass.Muted,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             lineHeight = 20.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
         )
@@ -632,7 +690,8 @@ private fun Toast(message: String?, onDismiss: () -> Unit, modifier: Modifier = 
         exit = fadeOut(tween(160, easing = Glass.Ease)),
         modifier = modifier.navigationBarsPadding().padding(16.dp),
     ) {
-        GlassCard(shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
+        // Announced by TalkBack when it appears, without moving focus.
+        GlassCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, shape = RoundedCornerShape(16.dp), contentPadding = 16.dp) {
             Text(message ?: last[0], color = Glass.Text, fontSize = 14.sp)
         }
     }

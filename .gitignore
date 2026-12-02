@@ -10,3 +10,4 @@ captures/
 *.keystore
 *.p12
 *.pfx
+.claude/

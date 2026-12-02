@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -50,9 +51,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -75,8 +80,10 @@ object Glass {
     // Graphite ramp.
     val Base = Color(0xFF0E0F12)
     val Text = Color(0xFFEDEDED)      // primary
-    val Muted = Color(0xFFA1A1A6)     // secondary
-    val Faint = Color(0xFF85858B)     // muted: meta and captions only
+    // Both keep 4.5:1 or better on the brightest tinted glass, not just on
+    // plain graphite.
+    val Muted = Color(0xFFB4B4B9)     // secondary
+    val Faint = Color(0xFF9E9EA4)     // muted: meta and captions only
     val Hairline = Color.White.copy(alpha = 0.10f)
     val Raised = Color.White.copy(alpha = 0.06f)
 
@@ -133,11 +140,15 @@ fun GlassCard(
     )
 }
 
-/** Switch with a white knob on a track that fills with [accent]. */
+/**
+ * Switch with a white knob on a track that fills with [accent]. Pass a null
+ * [onCheckedChange] when the whole row around it is the toggle: the row then
+ * owns the touch target and what a screen reader announces.
+ */
 @Composable
 fun GlassSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accent: Color = Glass.Green,
@@ -155,22 +166,17 @@ fun GlassSwitch(
         animationSpec = tween(160, easing = Glass.Ease),
         label = "track",
     )
-    Canvas(
-        modifier
-            .size(width, height)
-            .semantics {
-                stateDescription = if (checked) "On" else "Off"
-            }
-            .clickable(
-                enabled = enabled,
-                role = Role.Switch,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onCheckedChange(!checked)
-            },
+    val interactive = if (onCheckedChange == null) Modifier else Modifier.toggleable(
+        value = checked,
+        enabled = enabled,
+        role = Role.Switch,
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
     ) {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        onCheckedChange(it)
+    }
+    Canvas(modifier.size(width, height).then(interactive)) {
         val alpha = if (enabled) 1f else 0.4f
         val r = size.height / 2
         drawRoundRect(track.copy(alpha = track.alpha * alpha), cornerRadius = CornerRadius(r, r))
@@ -192,25 +198,33 @@ fun SwitchRow(
     enabled: Boolean = true,
     accent: Color = Glass.Green,
 ) {
+    val view = LocalView.current
+    // The whole row is the switch: a big touch target, and a screen reader
+    // reads it as one control ("Charge limit, switch, on").
     Row(
         Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onCheckedChange(it)
+            }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp).alpha(if (enabled) 1f else 0.5f)) {
             Text(title, color = Glass.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (subtitle != null) {
                 Text(
                     subtitle,
                     color = Glass.Muted,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
-        GlassSwitch(checked, onCheckedChange, enabled = enabled, accent = accent)
+        GlassSwitch(checked, null, enabled = enabled, accent = accent)
     }
 }
 
@@ -251,8 +265,22 @@ fun GlassSlider(
     Box(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .semantics { contentDescription = label; stateDescription = "$value%" }
+            .height(48.dp)
+            .semantics {
+                contentDescription = label
+                stateDescription = "$value%"
+                // Lets TalkBack and switch access step the value, not just read it.
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    value.toFloat(),
+                    range.first.toFloat()..range.last.toFloat(),
+                    steps = (range.last - range.first) / step - 1,
+                )
+                setProgress { target ->
+                    val snapped = ((target / step).roundToInt() * step).coerceIn(range.first, range.last)
+                    emit(snapped)
+                    true
+                }
+            }
             .pointerInput(range, step) {
                 detectTapGestures { emit(valueAt(it.x)) }
             }
@@ -264,7 +292,7 @@ fun GlassSlider(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(48.dp)) {
             widthPx = size.width
             val trackH = 4.dp.toPx()
             val y = size.height / 2
@@ -370,7 +398,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         color = Glass.Muted,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
-        modifier = modifier.padding(start = 4.dp, top = 32.dp, bottom = 12.dp),
+        modifier = modifier.padding(start = 4.dp, top = 32.dp, bottom = 12.dp).semantics { heading() },
     )
 }
 

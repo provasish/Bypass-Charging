@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.util.LruCache
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,16 +18,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -49,6 +50,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,6 +144,7 @@ private fun PickerContent(
     shown: List<AppEntry>,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     Column(
         Modifier
@@ -147,7 +154,7 @@ private fun PickerContent(
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Choose apps", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                Text("Choose apps", color = Glass.Text, fontSize = 28.sp, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
                 Text(
                     if (selected.isEmpty()) "None selected" else "${selected.size} selected",
                     color = Glass.Muted,
@@ -160,8 +167,10 @@ private fun PickerContent(
                 Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(Glass.Text)
-                    .clickable(onClick = onClose)
+                    .clickable(role = Role.Button, onClick = onClose)
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 20.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text("Done", color = Glass.Base, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
@@ -170,7 +179,7 @@ private fun PickerContent(
         Text(
             "Bypass turns on when one of these apps opens with the charger connected, and back off when you leave it",
             color = Glass.Muted,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             lineHeight = 20.sp,
             modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
         )
@@ -181,14 +190,14 @@ private fun PickerContent(
                 Text(
                     "Lets the app see which app is on screen. Nothing leaves your phone.",
                     color = Glass.Muted,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                 )
                 Box(
                     Modifier
                         .glassChip(RoundedCornerShape(10.dp))
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             scope.launch {
                                 if (!vm.grantUsageAccess()) {
                                     context.startActivity(
@@ -197,7 +206,9 @@ private fun PickerContent(
                                 }
                             }
                         }
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("Grant access", color = Glass.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
@@ -217,7 +228,7 @@ private fun PickerContent(
                 singleLine = true,
                 textStyle = TextStyle(color = Glass.Text, fontSize = 15.sp, fontFamily = AppFont),
                 cursorBrush = SolidColor(Glass.Text),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search apps" },
                 decorationBox = { inner ->
                     if (query.isEmpty()) Text("Search", color = Glass.Faint, fontSize = 15.sp)
                     inner()
@@ -242,7 +253,11 @@ private fun PickerContent(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (on) Glass.Raised else Color.Transparent)
-                            .clickable { vm.setAppSelected(app.pkg, !on) }
+                            // One control per row: the row toggles, the switch only shows it.
+                            .toggleable(value = on, role = Role.Switch) {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                vm.setAppSelected(app.pkg, it)
+                            }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -251,7 +266,7 @@ private fun PickerContent(
                             Text(app.label, color = Glass.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(app.pkg, color = Glass.Faint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        GlassSwitch(checked = on, onCheckedChange = { vm.setAppSelected(app.pkg, it) }, width = 48.dp, height = 28.dp)
+                        GlassSwitch(checked = on, onCheckedChange = null, width = 48.dp, height = 28.dp)
                     }
                 }
                 if (shown.isEmpty()) {
@@ -266,6 +281,5 @@ private fun PickerContent(
                 }
             }
         }
-        Spacer(Modifier.height(0.dp))
     }
 }

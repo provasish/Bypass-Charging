@@ -194,7 +194,7 @@ fun BatteryRing(
             Text(
                 detail,
                 color = Glass.Muted,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
