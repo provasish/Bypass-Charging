@@ -198,7 +198,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.update { it.copy(bypassOn = on, log = Log.recent()) }
-            withContext(Dispatchers.IO) { BypassService.sync(ctx, on) }
+            // Ask the watcher to evaluate the current node state: it starts only
+            // transiently when settings are armed, and stays alive only while
+            // bypass is actually on (see Automation.needsWatcher).
+            withContext(Dispatchers.IO) { BypassService.sync(ctx, null) }
         }
     }
     fun setDualCell(v: Boolean) = updateSetting { prefs.dualCell = v }

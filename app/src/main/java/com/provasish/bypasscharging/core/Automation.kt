@@ -17,9 +17,26 @@ import android.content.Context
 object Automation {
     private const val HYSTERESIS = 3
 
-    /** Whether the background watcher must run for the current settings. */
+    /**
+     * Whether the background watcher must run.
+     *
+     * The watcher only needs to stay alive while bypass is actually on, so it
+     * can turn it off again (limit hysteresis, leaving an app, unplug). When
+     * bypass is off there is nothing to manage, so the service stops and does
+     * not run in the background just because settings are armed.
+     *
+     * [bypassOn] == null means "evaluate the current node state right now" —
+     * used right after a settings change so the watcher can turn bypass on if
+     * a rule already applies, then stop again if nothing is active.
+     */
     fun needsWatcher(prefs: Prefs, bypassOn: Boolean?): Boolean =
-        prefs.limitEnabled || prefs.autoApps.isNotEmpty() || (prefs.autoOffOnUnplug && bypassOn == true)
+        when {
+            bypassOn == true -> true                    // bypass active — keep managing it
+            bypassOn == null -> prefs.limitEnabled ||   // evaluating after a settings change
+                prefs.autoApps.isNotEmpty() ||
+                prefs.autoOffOnUnplug
+            else -> false                               // bypass off — stop the service
+        }
 
     /** Applies the rules. Returns the new bypass state, or null if unknown. Needs root; call off the main thread. */
     fun evaluate(context: Context, level: Int, plugged: Boolean): Boolean? {
