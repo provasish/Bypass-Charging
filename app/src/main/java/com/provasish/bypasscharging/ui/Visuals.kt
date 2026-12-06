@@ -75,7 +75,7 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         drawRect(
             Brush.verticalGradient(
-                0f to Color(0xFF131417),
+                0f to Color(0xFF1A1C22),
                 1f to Glass.Base,
             ),
         )
@@ -98,8 +98,12 @@ fun AuroraBackground(mode: Mode, modifier: Modifier = Modifier) {
             )
         }
 
-        field(a, w * 0.15f, h * 0.06f, w * 1.25f, 0.75f)
-        field(b, w * 1.00f, h * 0.58f, w * 1.10f, 0.55f)
+        // Rich, high-contrast washes so the frosted glass has colour to
+        // diffuse — matching the reference's vibrant backdrop.
+        field(a, w * 0.15f, h * 0.04f, w * 1.35f, 0.95f)
+        field(b, w * 1.00f, h * 0.55f, w * 1.25f, 0.85f)
+        field(a, w * 0.90f, h * 0.92f, w * 1.00f, 0.65f)
+        field(b, w * 0.05f, h * 0.70f, w * 0.90f, 0.55f)
     }
 }
 

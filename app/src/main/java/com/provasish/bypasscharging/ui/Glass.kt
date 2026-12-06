@@ -138,6 +138,13 @@ fun GlassCard(
         modifier
             .clip(shape)
             .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xB31A1B1F)))
+            // Frosted sheen: a soft top light so the panel reads as glass even
+            // when backdrop blur is unavailable or too subtle to notice.
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.015f)),
+                ),
+            )
             .background(tintColor)
             .border(1.dp, Glass.Edge, shape)
             .padding(contentPadding),
