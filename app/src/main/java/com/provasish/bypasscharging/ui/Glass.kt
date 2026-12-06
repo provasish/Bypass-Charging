@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,41 +75,44 @@ import kotlin.math.roundToInt
 val LocalHaze = compositionLocalOf<HazeState?> { null }
 
 /**
- * Design tokens. Direction: a bench power supply at night. Graphite
- * instrument glass, quiet readouts, and one indicator colour per state.
+ * iOS-style design tokens. Direction: iOS Control Center / Settings glass —
+ * semi-transparent frosted panels, bright hairline borders, near-white text,
+ * and system accent colours. The ramp reads as glass on the dark mesh.
  */
 object Glass {
-    // Graphite ramp.
-    val Base = Color(0xFF0E0F12)
-    val Text = Color(0xFFEDEDED)      // primary
-    // Both keep 4.5:1 or better on the brightest tinted glass, not just on
-    // plain graphite.
-    val Muted = Color(0xFFB4B4B9)     // secondary
-    val Faint = Color(0xFF9E9EA4)     // muted: meta and captions only
-    val Hairline = Color.White.copy(alpha = 0.10f)
-    val Raised = Color.White.copy(alpha = 0.06f)
+    // Graphite ramp, iOS-toned.
+    val Base = Color(0xFF0E0F12)         // sheet background
+    val Text = Color(0xFFFFFFFF)          // iOS primary label
+    val Muted = Color(0xFF8E8E93)         // iOS secondary label
+    val Faint = Color(0xFF636366)         // iOS tertiary label / captions
+    val Hairline = Color.White.copy(alpha = 0.38f)   // iOS bright 1px border
+    val Raised = Color.White.copy(alpha = 0.14f)     // subtle raised fill
     /** Card edge, lit from above so panels hold their shape on the dark mesh. */
     val Edge = Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.08f)),
+        listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.18f)),
     )
 
-    // State indicators, toned to sit inside the ramp.
-    val Green = Color(0xFF4CC38A)
-    val Blue = Color(0xFF5B9DF5)
-    val Amber = Color(0xFFE8A33D)
-    val Red = Color(0xFFE5484D)
+    // iOS system accent colours.
+    val Green = Color(0xFF34C759)
+    val Blue = Color(0xFF0A84FF)
+    val Amber = Color(0xFFFF9500)
+    val Red = Color(0xFFFF3B30)
 
     /** One easing curve for every transition. */
     val Ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
+    /**
+     * iOS-style frost: translucent base so the blurred backdrop shows through,
+     * a vibrant white tint, clean blur with minimal noise.
+     *
+     * Android 10/11 can't blur: a plain raised graphite pane instead.
+     */
     val Style = HazeStyle(
-        backgroundColor = Base,
-        // A light, even frost: the glass reads as glass, not as a white panel.
-        tints = listOf(HazeTint(Color.White.copy(alpha = 0.07f))),
-        blurRadius = 28.dp,
-        noiseFactor = 0.05f,
-        // Android 10/11 can't blur: a plain raised graphite pane instead.
-        fallbackTint = HazeTint(Color(0xE61A1B1F)),
+        backgroundColor = Base.copy(alpha = 0.82f),
+        tints = listOf(HazeTint(Color.White.copy(alpha = 0.14f))),
+        blurRadius = 20.dp,
+        noiseFactor = 0.02f,
+        fallbackTint = HazeTint(Color(0xCC1A1B1F)),
     )
 }
 
@@ -115,18 +120,24 @@ object Glass {
 fun Modifier.glassBlur(state: HazeState): Modifier =
     hazeEffect(state = state, style = Glass.Style)
 
-/** Raised fill and hairline for small elements inside a glass panel. */
+/**
+ * iOS-style raised fill and bright hairline border for small elements inside
+ * a glass panel (chips, buttons, rows).
+ */
 fun Modifier.glassChip(shape: Shape, tint: Color = Color.Transparent): Modifier =
     clip(shape)
         .background(Glass.Raised)
         .background(tint)
         .border(1.dp, Glass.Hairline, shape)
 
-/** Frosted-glass panel: blurred backdrop, light frost and a hairline edge. */
+/**
+ * Frosted-glass panel: translucent fill, blurred backdrop, bright hairline
+ * edge and a subtle lift so it reads as a sheet floating on the mesh.
+ */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     contentPadding: Dp = 20.dp,
     tint: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
@@ -136,18 +147,18 @@ fun GlassCard(
     Column(
         modifier
             .clip(shape)
-            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xE61A1B1F)))
+            .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xCC1A1B1F)))
             .background(tintColor)
             .border(1.dp, Glass.Edge, shape)
+            .shadow(1.dp, shape = shape)   // iOS-style subtle lift
             .padding(contentPadding),
         content = content,
     )
 }
 
 /**
- * Switch with a white knob on a track that fills with [accent]. Pass a null
- * [onCheckedChange] when the whole row around it is the toggle: the row then
- * owns the touch target and what a screen reader announces.
+ * iOS-style switch: thin pill track, large white knob, coloured track when on.
+ * Pass a null [onCheckedChange] when the whole row around it is the toggle.
  */
 @Composable
 fun GlassSwitch(
@@ -156,18 +167,18 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     accent: Color = Glass.Green,
-    width: Dp = 52.dp,
-    height: Dp = 32.dp,
+    width: Dp = 51.dp,
+    height: Dp = 31.dp,
 ) {
     val view = LocalView.current
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(160, easing = Glass.Ease),
+        animationSpec = tween(200, easing = Glass.Ease),
         label = "switch",
     )
     val track by animateColorAsState(
-        if (checked) accent else Color.White.copy(alpha = 0.14f),
-        animationSpec = tween(160, easing = Glass.Ease),
+        if (checked) accent else Color.White.copy(alpha = 0.28f),
+        animationSpec = tween(200, easing = Glass.Ease),
         label = "track",
     )
     val interactive = if (onCheckedChange == null) Modifier else Modifier.toggleable(
@@ -181,14 +192,17 @@ fun GlassSwitch(
         onCheckedChange(it)
     }
     Canvas(modifier.size(width, height).then(interactive)) {
-        val alpha = if (enabled) 1f else 0.4f
+        val alpha = if (enabled) 1f else 0.45f
         val r = size.height / 2
+        // iOS track: thin rounded rect.
         drawRoundRect(track.copy(alpha = track.alpha * alpha), cornerRadius = CornerRadius(r, r))
         val pad = 3.dp.toPx()
         val knobR = r - pad
         val x = pad + knobR + (size.width - 2 * (pad + knobR)) * progress
-        drawCircle(Color.Black.copy(alpha = 0.18f * alpha), knobR, Offset(x, r + 1.dp.toPx()))
+        // iOS knob: soft drop shadow, white fill, faint rim.
+        drawCircle(Color.Black.copy(alpha = 0.24f * alpha), knobR, Offset(x, r + 1.dp.toPx()))
         drawCircle(Color.White.copy(alpha = alpha), knobR, Offset(x, r))
+        drawCircle(Color.White.copy(alpha = 0.12f * alpha), knobR - 1f, Offset(x, r), style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
     }
 }
 
@@ -203,17 +217,15 @@ fun SwitchRow(
     accent: Color = Glass.Green,
 ) {
     val view = LocalView.current
-    // The whole row is the switch: a big touch target, and a screen reader
-    // reads it as one control ("Charge limit, switch, on").
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(14.dp))
             .toggleable(value = checked, enabled = enabled, role = Role.Switch) {
                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onCheckedChange(it)
             }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp).alpha(if (enabled) 1f else 0.5f)) {
@@ -222,9 +234,9 @@ fun SwitchRow(
                 Text(
                     subtitle,
                     color = Glass.Muted,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    modifier = Modifier.padding(top = 4.dp),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
         }
@@ -232,7 +244,7 @@ fun SwitchRow(
     }
 }
 
-/** Thin track with a white knob, snapping to [step]. */
+/** Thin track with a white knob, snapping to [step]. iOS-style slider. */
 @Composable
 fun GlassSlider(
     value: Int,
@@ -269,11 +281,10 @@ fun GlassSlider(
     Box(
         modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(44.dp)
             .semantics {
                 contentDescription = label
                 stateDescription = "$value%"
-                // Lets TalkBack and switch access step the value, not just read it.
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     value.toFloat(),
                     range.first.toFloat()..range.last.toFloat(),
@@ -296,15 +307,16 @@ fun GlassSlider(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
             widthPx = size.width
-            val trackH = 4.dp.toPx()
+            val trackH = 3.dp.toPx()
             val y = size.height / 2
-            val knobR = 12.dp.toPx()
+            val knobR = 11.dp.toPx()
             val usable = size.width - 2 * knobR
             val x = knobR + usable * fraction
+            // Track: thin iOS line.
             drawRoundRect(
-                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.20f),
                 topLeft = Offset(knobR, y - trackH / 2),
                 size = Size(usable, trackH),
                 cornerRadius = CornerRadius(trackH / 2),
@@ -315,7 +327,8 @@ fun GlassSlider(
                 size = Size(x - knobR, trackH),
                 cornerRadius = CornerRadius(trackH / 2),
             )
-            drawCircle(Color.Black.copy(alpha = 0.2f), knobR, Offset(x, y + 1.dp.toPx()))
+            // Knob: white with soft shadow.
+            drawCircle(Color.Black.copy(alpha = 0.20f), knobR, Offset(x, y + 1.dp.toPx()))
             drawCircle(Color.White, knobR, Offset(x, y))
         }
     }
@@ -346,7 +359,7 @@ fun Led(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
             .size(size)
             .clip(CircleShape)
             .background(color)
-            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape),
     )
 }
 
@@ -357,7 +370,7 @@ fun Led(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
 @Composable
 fun PowerChart(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val grid = Color.White.copy(alpha = 0.07f)
+        val grid = Color.White.copy(alpha = 0.06f)
         val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
         for (i in 0..3) {
             val y = size.height * i / 3f
@@ -365,8 +378,6 @@ fun PowerChart(values: List<Float>, color: Color, modifier: Modifier = Modifier)
         }
         if (values.size < 2) return@Canvas
 
-        // Scale from zero so the height of the line means something; give
-        // near-idle readings (bypass) a small ceiling instead of noise at full height.
         val max = (values.max()).coerceAtLeast(0.5f) * 1.15f
         val stepX = size.width / (MainViewModel.HISTORY - 1)
         val startX = size.width - stepX * (values.size - 1)
@@ -387,7 +398,7 @@ fun PowerChart(values: List<Float>, color: Color, modifier: Modifier = Modifier)
             lineTo(startX, size.height)
             close()
         }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0f))))
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0f))))
         drawPath(line, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawCircle(color, 4.dp.toPx(), prev)
         drawCircle(Color.White.copy(alpha = 0.5f), 4.dp.toPx(), prev, style = Stroke(1.dp.toPx()))
@@ -400,16 +411,16 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         color = Glass.Muted,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
-        modifier = modifier.padding(start = 4.dp, top = 32.dp, bottom = 12.dp).semantics { heading() },
+        modifier = modifier.padding(start = 4.dp, top = 32.dp, bottom = 10.dp).semantics { heading() },
     )
 }
 
 /** Draws a hairline divider under a row inside a glass card. */
 fun Modifier.hairline(): Modifier = drawBehind {
     drawLine(
-        Color.White.copy(alpha = 0.08f),
+        Color.White.copy(alpha = 0.14f),
         Offset(0f, size.height),
         Offset(size.width, size.height),
         strokeWidth = 1f,
