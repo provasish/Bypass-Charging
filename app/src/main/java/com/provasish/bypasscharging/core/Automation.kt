@@ -28,11 +28,14 @@ object Automation {
 
         if (!plugged) {
             if (on && prefs.autoOffOnUnplug) {
-                if (BypassController.set(prefs, false)) on = false
-                Log.add("Charger unplugged, normal charging restored")
+                if (BypassController.set(prefs, false)) {
+                    on = false
+                    Log.add("Charger unplugged, normal charging restored")
+                }
             }
-            prefs.limitEngaged = false
-            prefs.appEngaged = false
+            // If bypass stays on (auto-off disabled) it is still "owned" by the
+            // rule that turned it on, so keep the flags. Otherwise forget them.
+            if (!on) prefs.clearEngagement()
             return on
         }
 
@@ -67,15 +70,17 @@ object Automation {
             if (!on && BypassController.set(prefs, true)) {
                 on = true
                 prefs.appEngaged = true
+                prefs.appEngagedPkg = pkg
                 Log.add("Opened $label, bypass on")
             }
         } else if (on && prefs.appEngaged) {
-            prefs.appEngaged = false
             val limitHolds = prefs.limitEnabled && level >= prefs.limitPercent
             if (limitHolds) {
                 // The charge limit wants bypass anyway; hand it over.
+                prefs.clearAppEngagement()
                 prefs.limitEngaged = true
             } else if (BypassController.set(prefs, false)) {
+                prefs.clearAppEngagement()
                 on = false
                 Log.add("Left the app, charging resumed")
             }

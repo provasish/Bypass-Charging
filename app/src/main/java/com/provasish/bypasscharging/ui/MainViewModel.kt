@@ -155,8 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 rootLock.withLock {
                     val ok = BypassController.set(prefs, target)
                     // A manual toggle always wins over the charge limit and app rules.
-                    prefs.limitEngaged = false
-                    prefs.appEngaged = false
+                    prefs.clearEngagement()
                     ok
                 }
             }
@@ -173,8 +172,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAutoOff(v: Boolean) = updateSetting { prefs.autoOffOnUnplug = v }
-    fun setLimitEnabled(v: Boolean) = updateSetting { prefs.limitEnabled = v; if (!v) prefs.limitEngaged = false }
     fun setLimit(v: Int) = updateSetting { prefs.limitPercent = v }
+
+    /**
+     * Enabling or disabling the limit also updates bypass now, not on the next
+     * battery tick: turning the limit off must stop the bypass it started.
+     */
+    fun setLimitEnabled(enabled: Boolean) {
+        prefs.limitEnabled = enabled
+        _state.update { it.copy(settings = prefs.snapshot()) }
+        viewModelScope.launch {
+            val on = withContext(Dispatchers.IO) {
+                rootLock.withLock {
+                    var on = _state.value.bypassOn
+                    if (!enabled && prefs.limitEngaged) {
+                        if (prefs.appEngaged) {
+                            // The app rule still wants bypass; only forget ours.
+                            prefs.limitEngaged = false
+                        } else if (BypassController.set(prefs, false)) {
+                            prefs.limitEngaged = false
+                            on = false
+                        }
+                    }
+                    on
+                }
+            }
+            _state.update { it.copy(bypassOn = on, log = Log.recent()) }
+            withContext(Dispatchers.IO) { BypassService.sync(ctx, on) }
+        }
+    }
     fun setDualCell(v: Boolean) = updateSetting { prefs.dualCell = v }
     fun setCurrentUnit(v: CurrentUnit) = updateSetting { prefs.currentUnit = v }
 
@@ -228,13 +254,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val current = prefs.autoApps
         prefs.autoApps = if (selected) current + pkg else current - pkg
         _state.update { it.copy(settings = prefs.snapshot()) }
-        viewModelScope.launch(Dispatchers.IO) {
-            if (selected && !ForegroundApp.hasAccess(ctx) && _state.value.root == RootStatus.GRANTED) {
-                rootLock.withLock { ForegroundApp.grantWithRoot(ctx) }
+        viewModelScope.launch {
+            val on = withContext(Dispatchers.IO) {
+                rootLock.withLock {
+                    if (selected && !ForegroundApp.hasAccess(ctx) && _state.value.root == RootStatus.GRANTED) {
+                        ForegroundApp.grantWithRoot(ctx)
+                    }
+                    var on = _state.value.bypassOn
+                    // Removing the app that opened the door should close it now,
+                    // even if that app is still on screen.
+                    val triggerRemoved = !selected && prefs.appEngaged &&
+                        (prefs.appEngagedPkg == pkg || prefs.autoApps.isEmpty())
+                    if (triggerRemoved) {
+                        if (prefs.limitEngaged) {
+                            // The charge limit still wants bypass; only forget the app rule.
+                            prefs.clearAppEngagement()
+                        } else if (BypassController.set(prefs, false)) {
+                            prefs.clearAppEngagement()
+                            on = false
+                        }
+                    }
+                    ForegroundApp.reset()
+                    on
+                }
             }
-            ForegroundApp.reset()
-            _state.update { it.copy(usageAccess = ForegroundApp.hasAccess(ctx), log = Log.recent()) }
-            BypassService.sync(ctx, _state.value.bypassOn)
+            _state.update { it.copy(bypassOn = on, usageAccess = ForegroundApp.hasAccess(ctx), log = Log.recent()) }
+            withContext(Dispatchers.IO) { BypassService.sync(ctx, on) }
         }
     }
 

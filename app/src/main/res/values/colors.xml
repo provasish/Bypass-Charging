@@ -1,4 +1,4 @@
 <resources>
-    <color name="base">#FF06070B</color>
-    <color name="icon_bg_start">#FF0B1220</color>
+    <!-- Matches Glass.Base so there is no colour jump before Compose draws. -->
+    <color name="base">#FF0E0F12</color>
 </resources>

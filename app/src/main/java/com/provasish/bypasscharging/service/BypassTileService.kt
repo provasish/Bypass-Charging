@@ -37,8 +37,7 @@ class BypassTileService : TileService() {
             val prefs = Prefs(this)
             val ok = BypassController.set(prefs, target)
             // A manual toggle wins over the charge limit and app rules.
-            prefs.limitEngaged = false
-            prefs.appEngaged = false
+            prefs.clearEngagement()
             val actual = if (ok) target else BypassController.isOn(prefs)
             BypassService.sync(this, actual)
             main.post { render(actual) }
@@ -53,12 +52,11 @@ class BypassTileService : TileService() {
             false -> Tile.STATE_INACTIVE
         }
         tile.label = getString(R.string.tile_label)
-        if (Build.VERSION.SDK_INT >= 29) {
-            tile.subtitle = when (on) {
-                null -> "Unavailable"
-                true -> "On"
-                false -> "Off"
-            }
+        // minSdk 29, so the subtitle field always exists.
+        tile.subtitle = when (on) {
+            null -> "Unavailable"
+            true -> "On"
+            false -> "Off"
         }
         if (Build.VERSION.SDK_INT >= 30) {
             tile.stateDescription = if (on == true) "On" else "Off"

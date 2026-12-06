@@ -22,7 +22,6 @@ import androidx.core.content.ContextCompat
 import com.provasish.bypasscharging.MainActivity
 import com.provasish.bypasscharging.R
 import com.provasish.bypasscharging.core.Automation
-import com.provasish.bypasscharging.core.BypassController
 import com.provasish.bypasscharging.core.ForegroundApp
 import com.provasish.bypasscharging.core.Prefs
 import java.util.concurrent.Executors
@@ -179,11 +178,8 @@ class BypassService : Service() {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        /**
-         * Starts or stops the watcher to match the settings. Needs root to read
-         * the bypass state, so call off the main thread.
-         */
-        fun sync(context: Context, bypassOn: Boolean? = BypassController.isOn(Prefs(context))) {
+        /** Starts or stops the watcher to match the settings and the bypass state. */
+        fun sync(context: Context, bypassOn: Boolean?) {
             val app = context.applicationContext
             val intent = Intent(app, BypassService::class.java)
             if (Automation.needsWatcher(Prefs(app), bypassOn)) {

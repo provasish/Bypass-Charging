@@ -26,6 +26,8 @@ object BypassController {
         "/sys/devices/virtual/oplus_chg/battery/charge_enable",
         "/sys/devices/virtual/oplus_chg/battery/charging_enabled",
         "/sys/devices/virtual/oplus_chg/battery/charge_enabled",
+        "/sys/class/power_supply/battery/battery_charging_enable",
+        "/sys/class/power_supply/battery/battery_charging_enabled",
     )
 
     // Only names where 1 = charging allowed and 0 = charging stopped.
@@ -35,6 +37,7 @@ object BypassController {
         "charge_enable",
         "charging_enabled",
         "charge_enabled",
+        "battery_charging_enable",
         "battery_charging_enabled",
     )
 
@@ -60,7 +63,8 @@ object BypassController {
 
         val seen = HashSet<String>()
         val out = ArrayList<ControlNode>()
-        for (line in RootShell.run(script).out.lineSequence()) {
+        // Walking sysfs with find is slower than one read; allow it more time.
+        for (line in RootShell.run(script, 30_000L).out.lineSequence()) {
             val parts = line.trim().split('|')
             if (parts.size != 3) continue
             val (real, path, value) = parts

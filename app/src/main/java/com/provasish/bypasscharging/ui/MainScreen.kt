@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -388,7 +389,7 @@ private fun AutomationCard(state: UiState, vm: MainViewModel, onOpenPicker: () -
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    var limitDraft by remember(s.limitPercent) { mutableStateOf(s.limitPercent) }
+    var limitDraft by remember(s.limitPercent) { mutableIntStateOf(s.limitPercent) }
 
     GlassCard(Modifier.fillMaxWidth()) {
         SwitchRow(

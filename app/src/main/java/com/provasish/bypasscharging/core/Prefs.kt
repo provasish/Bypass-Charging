@@ -63,10 +63,28 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("app_engaged", false)
         set(v) = sp.edit { putBoolean("app_engaged", v) }
 
+    /** Package that turned bypass on for the app rule, so removing it can undo it. */
+    var appEngagedPkg: String?
+        get() = sp.getString("app_engaged_pkg", null)
+        set(v) = sp.edit { if (v == null) remove("app_engaged_pkg") else putString("app_engaged_pkg", v) }
+
     /** True while bypass is on because the charge limit turned it on. */
     var limitEngaged: Boolean
         get() = sp.getBoolean("limit_engaged", false)
         set(v) = sp.edit { putBoolean("limit_engaged", v) }
+
+    /** Forgets the app rule as a reason for bypass without touching the node. */
+    fun clearAppEngagement() = sp.edit {
+        putBoolean("app_engaged", false)
+        remove("app_engaged_pkg")
+    }
+
+    /** Forgets every automation reason for bypass, e.g. when it is turned off by hand. */
+    fun clearEngagement() = sp.edit {
+        putBoolean("limit_engaged", false)
+        putBoolean("app_engaged", false)
+        remove("app_engaged_pkg")
+    }
 
     fun snapshot() = Settings(
         autoOffOnUnplug = autoOffOnUnplug,
