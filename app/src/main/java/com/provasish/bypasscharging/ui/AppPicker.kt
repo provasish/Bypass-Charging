@@ -127,7 +127,7 @@ fun AppPicker(state: UiState, vm: MainViewModel, mode: Mode, onClose: () -> Unit
             .clickable(interactionSource = null, indication = null) {},
     ) {
         AuroraBackground(mode, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Glass.Base.copy(alpha = 0.72f)))
+        Box(Modifier.fillMaxSize().background(Glass.Base.copy(alpha = 0.55f)))
         CompositionLocalProvider(LocalHaze provides null) {
             PickerContent(state, vm, onClose, query, { query = it }, selected, shown)
         }

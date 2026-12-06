@@ -106,7 +106,7 @@ fun MainScreen(vm: MainViewModel, state: UiState) {
                     .statusBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 20.dp),
             ) {
                 Header(state)
                 Hero(state, mode)
@@ -224,7 +224,7 @@ private fun BypassCard(state: UiState, mode: Mode, onToggle: () -> Unit) {
     }
     val view = LocalView.current
     GlassCard(
-        tint = if (state.bypassOn) mode.accent.copy(alpha = 0.10f) else Color.Transparent,
+        tint = if (state.bypassOn) mode.accent.copy(alpha = 0.08f) else Color.Transparent,
         // The whole card is the switch, with a press ripple so a tap visibly lands.
         modifier = Modifier
             .fillMaxWidth()
