@@ -38,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -116,6 +118,37 @@ object Glass {
 fun Modifier.glassBlur(state: HazeState): Modifier =
     hazeEffect(state = state, style = Glass.Style)
 
+/**
+ * Bakes the iOS frosted-glass look into a panel so it reads as glass even
+ * when live backdrop blur is unavailable: a milky translucent fill, a fine
+ * frost grain, and a soft top light. Generated once per size (fixed seed)
+ * so the grain never flickers between recompositions.
+ */
+fun Modifier.frostPanel(milk: Float = 0.06f, grain: Float = 0.05f): Modifier =
+    drawWithCache {
+        val rnd = java.util.Random(7)
+        val dots = Path()
+        val n = ((size.width * size.height) / 700f).toInt().coerceIn(300, 1400)
+        for (i in 0 until n) {
+            val x = rnd.nextFloat() * size.width
+            val y = rnd.nextFloat() * size.height
+            val r = 0.4f + rnd.nextFloat() * 1.3f
+            dots.addOval(Rect(x - r, y - r, x + r, y + r))
+        }
+        onDrawBehind {
+            // Milky fill: the "milk" of frosted glass, tinted by what's behind.
+            drawRect(Color.White.copy(alpha = milk))
+            // Frost grain: fine speckle that sells the texture.
+            drawPath(dots, Color.White.copy(alpha = grain))
+            // Top light: where the room light catches the pane.
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                ),
+            )
+        }
+    }
+
 /** Raised fill and hairline for small elements inside a glass panel. */
 fun Modifier.glassChip(shape: Shape, tint: Color = Color.Transparent): Modifier =
     clip(shape)
@@ -138,13 +171,9 @@ fun GlassCard(
         modifier
             .clip(shape)
             .then(if (haze != null) Modifier.glassBlur(haze) else Modifier.background(Color(0xB31A1B1F)))
-            // Frosted sheen: a soft top light so the panel reads as glass even
-            // when backdrop blur is unavailable or too subtle to notice.
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.015f)),
-                ),
-            )
+            // Frosted glass: milky fill + frost grain + top light, baked in so
+            // the panel reads as iOS glass even without live backdrop blur.
+            .frostPanel()
             .background(tintColor)
             .border(1.dp, Glass.Edge, shape)
             .padding(contentPadding),
