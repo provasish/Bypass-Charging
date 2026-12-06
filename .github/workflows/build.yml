@@ -1,10 +1,11 @@
 name: Build APK
 
-# Builds every push to main (except docs-only changes), every version tag
-# (which also publishes a GitHub Release), and manual "Run workflow" runs.
+# Builds every push to any branch (except docs-only changes), every version
+# tag (which also publishes a GitHub Release), pull requests, and manual
+# "Run workflow" runs — so feature branches get CI before merging.
 on:
   push:
-    branches: [main]
+    branches: ['**']
     tags: ['v*']
     # Path filters only apply to branch pushes; tags always build.
     paths-ignore:
@@ -12,6 +13,7 @@ on:
       - 'LICENSE'
       - 'NOTICE'
       - 'licenses/**'
+  pull_request:
   workflow_dispatch:
 
 permissions:
